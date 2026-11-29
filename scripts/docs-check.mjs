@@ -11,12 +11,14 @@
  *      the actual checkbox counts per stage.
  *   3. Relative markdown links between the docs resolve.
  *   4. The status file is not older than the newest source change (warning).
+ *      Change dates come from git commits (plus uncommitted edits), not file times.
  *   5. The session log has an entry at least as new as the status file (warning).
  *
  * No dependencies. Works anywhere Node runs, in any AI tool or CI.
  */
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -156,8 +158,19 @@ for (const doc of DOCS) {
 }
 
 // ── 4: is the status file stale? ───────────────────────────────────────────
-function newestSourceChange() {
-  const roots = ['backend/src', 'backend/prisma', 'kiosk/src', 'dashboard/src', 'backend/ai-service'].map((p) => join(root, p));
+// Source "change time" comes from git, not file modified times: a fresh clone
+// (as in CI) stamps every file with the checkout time, which would make any
+// run on a later day than the status date fail. Committed changes use the
+// newest non-merge commit that touched the source folders; uncommitted edits
+// use their file modified time. Without git, fall back to modified times.
+const SOURCE_ROOTS = ['backend/src', 'backend/prisma', 'kiosk/src', 'dashboard/src', 'backend/ai-service'];
+
+function git(args) {
+  // Not trimmed: `git status --porcelain` lines start with a significant space.
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+}
+
+function newestSourceChangeFromFiles() {
   let newest = 0;
   const walk = (dir) => {
     if (!existsSync(dir)) return;
@@ -168,8 +181,26 @@ function newestSourceChange() {
       else newest = Math.max(newest, statSync(full).mtimeMs);
     }
   };
-  roots.forEach(walk);
+  SOURCE_ROOTS.map((p) => join(root, p)).forEach(walk);
   return newest;
+}
+
+function newestSourceChange() {
+  try {
+    const committed = Number(git(['log', '-1', '--no-merges', '--format=%ct', '--', ...SOURCE_ROOTS]).trim()) * 1000 || 0;
+    let newest = committed;
+    // Uncommitted edits (modified, added or untracked) count from their file time.
+    const dirty = git(['status', '--porcelain', '--untracked-files=all', '--', ...SOURCE_ROOTS]);
+    for (const line of dirty.split(/\r?\n/).filter(Boolean)) {
+      const path = line.slice(3).split(' -> ').pop().replace(/^"|"$/g, '');
+      if (/(^|\/)(node_modules|__pycache__)\//.test(path)) continue;
+      const full = join(root, path);
+      if (existsSync(full)) newest = Math.max(newest, statSync(full).mtimeMs);
+    }
+    return newest;
+  } catch {
+    return newestSourceChangeFromFiles();
+  }
 }
 
 if (status) {
