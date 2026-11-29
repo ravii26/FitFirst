@@ -1,5 +1,5 @@
 /**
- * One way to page a list (D-26, DEC-45; ENGINEERING_STANDARDS §4 "queries that
+ * One way to page a list (D-26, DEC-50; ENGINEERING_STANDARDS §4 "queries that
  * serve a list have a limit", §7 "list endpoints paginated").
  *
  * A list endpoint reads `?limit=` and `?cursor=` and answers with the rows as a

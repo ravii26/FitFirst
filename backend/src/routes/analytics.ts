@@ -26,7 +26,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
 
   // GET /api/analytics/summary — main dashboard metrics
   //
-  // Every figure is a count or sum the database works out (D-26, DEC-45), so
+  // Every figure is a count or sum the database works out (D-26, DEC-50), so
   // the cost of this page does not grow with the number of sales or days
   // logged. Until 29 Nov 2026 it loaded every purchase and every baseline row.
   app.get("/analytics/summary", async () => {
@@ -115,7 +115,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
   // GET /api/analytics/baseline-chart — daily baseline data for charts
   //
   // A date range rather than pages, since a chart needs a continuous span
-  // (D-26, DEC-45). One row per day, so the range itself bounds the rows.
+  // (D-26, DEC-50). One row per day, so the range itself bounds the rows.
   // Without `from`, the last 366 days; with no `to`, no upper bound, so a day
   // already logged in India (ahead of UTC) is never cut off.
   app.get("/analytics/baseline-chart", async (request) => {

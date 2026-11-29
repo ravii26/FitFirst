@@ -37,7 +37,7 @@ export async function baselineRoutes(app: FastifyInstance) {
   });
 
   // GET /api/baseline — the most recent baseline days, a page at a time
-  // (D-26, DEC-45). Each page is the newest `limit` days older than `cursor`,
+  // (D-26, DEC-50). Each page is the newest `limit` days older than `cursor`,
   // returned oldest first as before; `x-next-cursor` is the oldest date on the
   // page, so passing it back loads the days before it.
   app.get("/baseline", async (request, reply) => {

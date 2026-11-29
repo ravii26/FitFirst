@@ -53,7 +53,7 @@ async function main() {
   await app.register(cors, {
     origin: [config.KIOSK_URL, config.DASHBOARD_URL],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    // Without this a browser on another origin cannot read these headers (D-26, DEC-45).
+    // Without this a browser on another origin cannot read these headers (D-26, DEC-50).
     exposedHeaders: [...PAGE_HEADERS, REQUEST_ID_HEADER],
   });
 

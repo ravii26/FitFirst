@@ -4,7 +4,7 @@
 
 ## Right now
 
-- **Last updated:** 29 November 2026
+- **Last updated:** 30 November 2026
 - **Target design:** `prototype_v2/` (DEC-26, 17 Nov). Its screens that had no task were added to the checklist as 34 **V2 draft** tasks (116 → 150) for the owners' review; they do not change the order of work below. Each stage gate now needs a V2 comparison first
 - **AI model per task:** tasks in Stages 0, 0.5, 1, 2 and 7 carry a tier (deep / standard / light / none); pick the model from `AGENTS.md` §4b (DEC-27)
 - **Stage:** Stage 0.5 complete (20 Nov); **Stage 1 accepted 21 Nov 2026** (D-03, DEC-33). Next is the **perception track** (DEC-32), before Stage 2
@@ -18,7 +18,7 @@
 
 1. **SP-01 test page is built** (29 Nov, on `task/SP-01-mediapipe`, not yet committed): Ravindra runs it on the laptop, a mid-range Android phone and a candidate kiosk device, then fills in [perception/SP-01_REPORT.md](perception/SP-01_REPORT.md).
 2. **Review the perception plan** ([PERCEPTION_PLAN.md](PERCEPTION_PLAN.md), draft 21 Nov): Stage P is approved (SP-01 … SP-12) and **split between the owners** (DEC-41; the "Work split" table in the checklist; `npm run brief` shows your next task). Day 1: both owners agree the shared result format (30 min); then Ravindra starts SP-01 and Het starts S7-04. Previously: an owner says "start SP-01" (the MediaPipe test page, the first code change); in parallel Claude drafts the SP-04 rule tables and the owners look for a stylist (SP-12). Start looking for a stylist who knows Indian wear to review the rule tables (DEC-37).
-3. **Accept or reject S7-04** (either owner): all four pieces are implemented, unit-tested and integration-tested (26 Nov), and merged (PR #3). D-26 was answered on 29 Nov (DEC-45): the list limits and pagination are on `task/S7-04-d26`, awaiting its PR and Ravindra's review. Still to see in a browser: the dashboard's error messages (wrong PIN already checked by Het) and that Inventory, Baseline Log and Analytics look unchanged. Then **S7-02** (shared types), which starts with the Day-1 result format.
+3. **Accept or reject S7-04** (either owner): all four pieces are implemented, unit-tested and integration-tested (26 Nov), and merged (PR #3). D-26 was answered on 29 Nov (DEC-50): the list limits and pagination are on `task/S7-04-d26`, awaiting its PR and Ravindra's review. Still to see in a browser: the dashboard's error messages (wrong PIN already checked by Het) and that Inventory, Baseline Log and Analytics look unchanged. Then **S7-02** (shared types), which starts with the Day-1 result format.
 4. **Pilot-shop conversation (D-04 / D-05)** in parallel: it is the main business step, and the shop's camera hardware feeds P-D2; `docs/TEAM_GUIDE.md` lists the questions for team discussion.
 
 ## Progress at a glance
@@ -83,7 +83,7 @@ Full list and trade-offs in [DECISIONS.md](DECISIONS.md).
 
 - `npm run test:integration` passes against all four S7-04 pieces (26 Nov 2026): migrations, session retry, snapshot consistency, answer edits, access control, purchase retry, last-unit concurrency, rollback, stock validation and metrics. Run against a throwaway Postgres 15 on 5434 created for the session, with the 47-product demo seed.
 - The live API was exercised on 26 Nov 2026 with all three apps running: a kiosk session returned 8 recommendations; a malformed session id gave 404 and a wrong kiosk key 401; and the three inputs that used to return 500 now return 400 with the bad field named (`?category=NOT_A_CATEGORY`, `?isActive=maybe`, a numeric `csvText`).
-- D-26 / DEC-45 on `task/S7-04-d26` (29 Nov 2026): `npm test` → 92 passed (15 in `src/lib/pagination.test.ts`, 3 rewritten in `src/analyticsMetrics.test.ts`); `npm run test:integration` passes with checks that the summary equals the old in-code sums (including revenue past 2^31) and that paging returns every product once, in order, with ties; lint 0 errors (68 warnings); all three builds pass.
+- D-26 / DEC-50 on `task/S7-04-d26` (29 Nov 2026): `npm test` → 92 passed (15 in `src/lib/pagination.test.ts`, 3 rewritten in `src/analyticsMetrics.test.ts`); `npm run test:integration` passes with checks that the summary equals the old in-code sums (including revenue past 2^31) and that paging returns every product once, in order, with ties; lint 0 errors (68 warnings); all three builds pass.
 
 **Not verified:**
 - Commit `caa85a7` (the API's new error shape) beyond unit tests: builds, `npm run test:integration` and the dashboard's error messages in a browser were not run after it.

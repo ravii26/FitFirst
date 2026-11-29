@@ -78,7 +78,7 @@ async function main() {
     const summary = (await app.inject({ url: "/analytics/summary" })).json();
     assert.equal(summary.sessions.withPurchase, 1); assert.equal(summary.conversions.recommendedPurchaseRate, 1);
     assert.equal(summary.basketValue.kioskPeriod, 200); assert.equal(summary.basketValue.liftPct, null); assert.equal(summary.pilotVerdict, "INSUFFICIENT_DATA");
-    // ── D-26 / DEC-45: the summary comes from database totals; lists are paged ──
+    // ── D-26 / DEC-50: the summary comes from database totals; lists are paged ──
     // More sessions, sales (two near the Int limit, so the sum passes 2^31) and
     // baseline days; the summary must equal the old "load every row and add up" way.
     const isoDaysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
@@ -153,7 +153,7 @@ async function main() {
       assert.equal((await app.inject({ url: `/analytics/baseline-chart?from=${isoDaysAgo(9)}&to=${isoDaysAgo(7)}` })).json().length, 3);
       assert.equal((await app.inject({ url: `/analytics/baseline-chart?from=${isoDaysAgo(6)}&to=${isoDaysAgo(9)}` })).statusCode, 400);
     }
-    console.log("Stage 1 PostgreSQL integration checks passed: migrations, session retry, snapshot consistency, answer edits, access control, purchase retry, last-unit concurrency, rollback, stock validation, metrics, list paging and the summary totals (DEC-45).");
+    console.log("Stage 1 PostgreSQL integration checks passed: migrations, session retry, snapshot consistency, answer edits, access control, purchase retry, last-unit concurrency, rollback, stock validation, metrics, list paging and the summary totals (DEC-50).");
   } finally {
     await app.close(); await db.$disconnect();
     await admin.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); await admin.$disconnect();
