@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "lab": "vite --mode lab --port 5175",
     "build:lab": "tsc && vite build --mode lab",
-    "models:fetch": "node scripts/fetch-models.mjs"
+    "models:fetch": "node scripts/fetch-models.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@mediapipe/pose": "^0.5.1675469404",
@@ -26,6 +27,7 @@
     "@vitejs/plugin-basic-ssl": "1.2.0",
     "@vitejs/plugin-react": "^4.3.0",
     "typescript": "^5.4.5",
-    "vite": "^5.3.1"
+    "vite": "^5.3.1",
+    "vitest": "^1.6.0"
   }
 }

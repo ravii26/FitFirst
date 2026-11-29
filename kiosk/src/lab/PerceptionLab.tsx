@@ -9,6 +9,7 @@ import {
 import {
   cameraErrorMessage,
   readCapabilities,
+  lockExposureOnly,
   tryLock,
   unlock,
   webglAvailable,
@@ -16,6 +17,10 @@ import {
   type LockResult,
 } from "./capabilities";
 import { Rolling, SEG_CLASSES, SEG_COLORS } from "./metrics";
+import SkinPanel, { drawSkinOverlay } from "./SkinPanel";
+import { SkinScan, type ExposureControl, type StepInfo } from "../perception/skin/scanner";
+import { SKIN_SETTINGS } from "../perception/skin/settings";
+import type { SkinResult } from "../perception/skin/types";
 
 type Delegate = "GPU" | "CPU";
 type ModelKey = "face" | "pose" | "seg";
@@ -63,6 +68,8 @@ export default function PerceptionLab() {
   const fullMeshRef = useRef(false);
   const maskCanvasRef = useRef<HTMLCanvasElement>(null);
   const raf = useRef(0);
+  const skinRef = useRef<SkinScan | null>(null);
+  const cardExpectedRef = useRef(true);
 
   const [useGpu, setUseGpu] = useState(true);
   const [poseModel, setPoseModel] = useState<"lite" | "full">("lite");
@@ -84,6 +91,13 @@ export default function PerceptionLab() {
   const [scanning, setScanning] = useState(false);
   const [locking, setLocking] = useState(false);
   const [json, setJson] = useState("");
+  const [skinFrames, setSkinFrames] = useState<number>(SKIN_SETTINGS.frames);
+  const [cardExpected, setCardExpected] = useState(true);
+  const [lockForScan, setLockForScan] = useState(true);
+  const [skinScanning, setSkinScanning] = useState(false);
+  const [skinInfo, setSkinInfo] = useState<StepInfo | null>(null);
+  const [skinResult, setSkinResult] = useState<SkinResult | null>(null);
+  const [skinJson, setSkinJson] = useState("");
 
   const toggle = (k: ModelKey) => {
     enabled.current[k] = !enabled.current[k];
@@ -218,6 +232,121 @@ export default function PerceptionLab() {
     setScanning(true);
   };
 
+  const cameraLocked =
+    !!lockResult &&
+    "exposure" in lockResult &&
+    (lockResult as LockResult).exposure.verdict === "locked" &&
+    (lockResult as LockResult).whiteBalance.verdict === "locked";
+  const exposureLocked =
+    !!lockResult && "exposure" in lockResult && (lockResult as LockResult).exposure.verdict === "locked";
+
+  // Lets the skin scan set the exposure time for the face before sampling (DEC-47).
+  const exposureControl = (track: MediaStreamTrack): ExposureControl | null => {
+    const t = track as unknown as { getCapabilities?: () => Record<string, unknown> };
+    const r = (t.getCapabilities?.().exposureTime ?? null) as { min?: number; max?: number; step?: number } | null;
+    if (!r || typeof r.min !== "number" || typeof r.max !== "number") return null;
+    return {
+      range: { min: r.min, max: r.max, step: r.step ?? 1 },
+      get: () => {
+        const v = (track.getSettings() as Record<string, unknown>).exposureTime;
+        return typeof v === "number" ? v : null;
+      },
+      set: (value) =>
+        track.applyConstraints({ advanced: [{ exposureMode: "manual", exposureTime: value }] } as unknown as MediaTrackConstraints),
+      unlock: async () => {
+        setLockResult({ unlock: await unlock(track) });
+        setCaps(readCapabilities(track));
+      },
+    };
+  };
+
+  const startSkinScan = async () => {
+    const { face, seg } = models.current;
+    if (!face || !seg) {
+      setError("Skin scan needs the face and segmenter models loaded.");
+      return;
+    }
+    // "Lock camera" on: lock exposure first (lab run, 29 Nov: scans ran unlocked). White balance is locked only
+    // with a grey card, which corrects colour itself; otherwise it stays automatic (DEC-49).
+    // "Lock camera" off (DEC-48): unlock; the scan then waits for automatic exposure to settle.
+    const lr = lockResult && "exposure" in lockResult ? (lockResult as LockResult) : null;
+    let locked = lr?.exposure.verdict === "locked";
+    const wbLocked = lr?.whiteBalance.verdict === "locked";
+    const track = trackRef.current;
+    const relock = async (fn: () => Promise<LockResult | null>) => {
+      setLocking(true);
+      try {
+        const r = await fn();
+        if (track) setCaps(readCapabilities(track));
+        return r;
+      } finally {
+        setLocking(false);
+      }
+    };
+    if (track && !lockForScan && (locked || wbLocked)) {
+      await relock(async () => {
+        setLockResult({ unlock: await unlock(track) });
+        return null;
+      });
+      locked = false;
+    } else if (track && lockForScan && cardExpected && !(locked && wbLocked)) {
+      const r = await relock(() => tryLock(track));
+      if (r) {
+        setLockResult(r);
+        locked = r.exposure.verdict === "locked";
+      }
+    } else if (track && lockForScan && !cardExpected && (!locked || wbLocked)) {
+      const r = await relock(() => lockExposureOnly(track));
+      if (r) {
+        setLockResult(r);
+        locked = r.exposure.verdict === "locked";
+      }
+    }
+    skinRef.current = new SkinScan(
+      face,
+      seg,
+      { ...SKIN_SETTINGS, frames: skinFrames },
+      { locked, cardExpected },
+      performance.now(),
+      lockForScan && trackRef.current ? exposureControl(trackRef.current) : null,
+    );
+    setSkinResult(null);
+    setSkinInfo(null);
+    setSkinJson("");
+    setSkinScanning(true);
+  };
+
+  const cancelSkinScan = () => {
+    skinRef.current = null;
+    setSkinScanning(false);
+  };
+
+  const copySkin = async () => {
+    const text = JSON.stringify(
+      {
+        timestamp: new Date().toISOString(),
+        userAgent: navigator.userAgent,
+        delegate: delegates,
+        frames: skinFrames,
+        cardExpected,
+        cameraLocked,
+        exposureLocked,
+        result: skinResult,
+        capabilities: caps,
+        lockResult,
+      },
+      null,
+      2,
+    );
+    try {
+      await navigator.clipboard.writeText(text);
+      setSkinJson("");
+      setNotes((n) => [...n.filter((x) => x !== "Skin result copied."), "Skin result copied."]);
+    } catch {
+      setSkinJson(text);
+    }
+  };
+
   // Main loop
   useEffect(() => {
     if (!camOn || !loaded) return;
@@ -243,6 +372,7 @@ export default function PerceptionLab() {
     let luma = 0;
     let share = { hair: 0, faceSkin: 0, bodySkin: 0, clothes: 0 };
     let fps = 0;
+    let lastSkinUi = 0;
 
     const loop = () => {
       raf.current = requestAnimationFrame(loop);
@@ -263,6 +393,32 @@ export default function PerceptionLab() {
       }
       const m = models.current;
 
+      // Skin scan v2 takes the frame on its own (face + mask, no pose) while it runs.
+      const cb = SKIN_SETTINGS.cardBox;
+      const W = canvas.width;
+      const H = canvas.height;
+      const cardHull = [
+        { x: cb.x * W, y: cb.y * H },
+        { x: (cb.x + cb.w) * W, y: cb.y * H },
+        { x: (cb.x + cb.w) * W, y: (cb.y + cb.h) * H },
+        { x: cb.x * W, y: (cb.y + cb.h) * H },
+      ];
+      const sk = skinRef.current;
+      const skinActive = !!sk;
+      if (sk) {
+        const info = sk.step(video, now);
+        drawSkinOverlay(ctx, cardExpectedRef.current ? cardHull : null, info.patches, info.cardSeen);
+        if (sk.done) {
+          skinRef.current = null;
+          setSkinInfo(info);
+          setSkinResult(sk.result);
+          setSkinScanning(false);
+        } else if (now - lastSkinUi > 150) {
+          lastSkinUi = now;
+          setSkinInfo(info);
+        }
+      } else if (draw && cardExpectedRef.current) drawSkinOverlay(ctx, cardHull, null, null);
+
       // Luminance on a tiny copy of the frame
       sctx.drawImage(video, 0, 0, 32, 18);
       const px = sctx.getImageData(0, 0, 32, 18).data;
@@ -270,7 +426,7 @@ export default function PerceptionLab() {
       for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
       luma = sum / (px.length / 4);
 
-      if (enabled.current.seg && m.seg) {
+      if (!skinActive && enabled.current.seg && m.seg) {
         const t0 = performance.now();
         const res = m.seg.segmentForVideo(video, now);
         rolls.current.seg.push(performance.now() - t0);
@@ -321,7 +477,7 @@ export default function PerceptionLab() {
         }
         res.close();
       }
-      if (enabled.current.face && m.face) {
+      if (!skinActive && enabled.current.face && m.face) {
         const t0 = performance.now();
         const res = m.face.detectForVideo(video, now);
         rolls.current.face.push(performance.now() - t0);
@@ -346,7 +502,7 @@ export default function PerceptionLab() {
           setScanning(false);
         }
       } else faces = 0;
-      if (enabled.current.pose && m.pose) {
+      if (!skinActive && enabled.current.pose && m.pose) {
         const t0 = performance.now();
         const res = m.pose.detectForVideo(video, now);
         rolls.current.pose.push(performance.now() - t0);
@@ -594,7 +750,7 @@ export default function PerceptionLab() {
       </div>
 
       <div style={box}>
-        <button style={btn} disabled={!camOn || !loaded || !on.face || scanning} onClick={startScan}>
+        <button style={btn} disabled={!camOn || !loaded || !on.face || scanning || skinScanning} onClick={startScan}>
           Scan ({SCAN_FRAMES} single-face frames)
         </button>
         <button style={btn} disabled={!scanning} onClick={cancelScan}>
@@ -602,6 +758,29 @@ export default function PerceptionLab() {
         </button>
         {scanning ? "Scanning... keep exactly one face in frame" : scanMs !== null ? `Scan time: ${scanMs} ms` : ""}
       </div>
+
+      <SkinPanel
+        ready={camOn && loaded}
+        busy={scanning || locking}
+        scanning={skinScanning}
+        frames={skinFrames}
+        setFrames={setSkinFrames}
+        cardExpected={cardExpected}
+        setCardExpected={(v) => {
+          cardExpectedRef.current = v;
+          setCardExpected(v);
+        }}
+        locked={exposureLocked}
+        lockForScan={lockForScan}
+        setLockForScan={setLockForScan}
+        info={skinInfo}
+        result={skinResult}
+        onStart={startSkinScan}
+        onCancel={cancelSkinScan}
+        onPick={(n) => setSkinResult((r) => (r ? { ...r, mstPick: n } : r))}
+        onCopy={copySkin}
+        json={skinJson}
+      />
 
       <div style={box}>
         <h3 style={{ margin: "0 0 6px" }}>Camera capabilities</h3>
