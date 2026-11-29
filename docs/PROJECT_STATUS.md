@@ -16,7 +16,8 @@
 
 ## Start here (the next three actions)
 
-1. **Review the perception plan** ([PERCEPTION_PLAN.md](PERCEPTION_PLAN.md), draft 21 Nov): Stage P is approved (SP-01 … SP-12) and **split between the owners** (DEC-41; the "Work split" table in the checklist; `npm run brief` shows your next task). Day 1: both owners agree the shared result format (30 min); then Ravindra starts SP-01 and Het starts S7-04. Previously: an owner says "start SP-01" (the MediaPipe test page, the first code change); in parallel Claude drafts the SP-04 rule tables and the owners look for a stylist (SP-12). Start looking for a stylist who knows Indian wear to review the rule tables (DEC-37).
+1. **SP-01 test page is built** (29 Nov, on `task/SP-01-mediapipe`, not yet committed): Ravindra runs it on the laptop, a mid-range Android phone and a candidate kiosk device, then fills in [perception/SP-01_REPORT.md](perception/SP-01_REPORT.md).
+2. **Review the perception plan** ([PERCEPTION_PLAN.md](PERCEPTION_PLAN.md), draft 21 Nov): Stage P is approved (SP-01 … SP-12) and **split between the owners** (DEC-41; the "Work split" table in the checklist; `npm run brief` shows your next task). Day 1: both owners agree the shared result format (30 min); then Ravindra starts SP-01 and Het starts S7-04. Previously: an owner says "start SP-01" (the MediaPipe test page, the first code change); in parallel Claude drafts the SP-04 rule tables and the owners look for a stylist (SP-12). Start looking for a stylist who knows Indian wear to review the rule tables (DEC-37).
 2. **Pilot-shop conversation (D-04 / D-05)** in parallel: it is the main business step, and the shop's camera hardware feeds P-D2; `docs/TEAM_GUIDE.md` lists the questions for team discussion.
 
 ## Progress at a glance
@@ -26,14 +27,14 @@
 | 0 — Direction and safety | 3 | 1 | 6 | 10 | Keys rotated (S0-04, awaiting tick); rest waiting on owner input |
 | 0.5 — Urgent technical fixes | 9 | 0 | 0 | 9 | **Complete (20 Nov 2026)**, past the 2 Oct deadline. S05-01 … S05-03 accepted after a live dashboard scan; S05-09 CI green on GitHub (build, vitest, lint, pytest, gitleaks) |
 | 1 — Stabilise the pilot | 13 | 0 | 0 | 13 | **Accepted 21 Nov 2026** (DEC-33); camera S1-08 passed after the beta wording fix; follow-ups in DEC-33 |
-| P — Perception (core track) | 0 | 0 | 12 | 12 | **Next.** Tasks approved 23 Nov 2026; all decisions answered (DEC-35 … DEC-40). Can start: SP-01, the SP-04 draft, SP-06, SP-12 (owner: find a stylist) |
+| P — Perception (core track) | 0 | 1 | 11 | 12 | **Next.** Tasks approved 23 Nov 2026; all decisions answered (DEC-35 … DEC-40). Can start: SP-01, the SP-04 draft, SP-06, SP-12 (owner: find a stylist) |
 | 2 — Single-store operations | 0 | 0 | 42 | 42 | Not started; 4 decisions first |
 | 3 — Customer and staff experience | 0 | 0 | 23 | 23 | Planned |
 | 4 — Measurement and deployment | 0 | 0 | 13 | 13 | Planned |
 | 5 — Recommendation evidence and AI | 0 | 0 | 14 | 14 | Planned |
 | 6 — Multi-store and commercial | 0 | 0 | 20 | 20 | Planned |
 | 7 — Engineering foundations (parallel) | 0 | 2 | 4 | 6 | S7-01 implemented (CI green on GitHub since 20 Nov), not accepted; S7-02 … S7-06 unblocked by DEC-33; S7-04's error-shape piece (`caa85a7`) done, the rest not started |
-| **Total** | **25** | **3** | **134** | **162** | |
+| **Total** | **25** | **4** | **133** | **162** | |
 
 Update these counts whenever you tick an item in [END_TO_END_CHECKLIST.md](END_TO_END_CHECKLIST.md).
 
