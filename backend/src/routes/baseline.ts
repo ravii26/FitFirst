@@ -1,7 +1,11 @@
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { PrismaClient } from "@prisma/client";
-import { parseBody } from "../lib/validate";
+import { parseBody, parseQuery } from "../lib/validate";
+import { isoDate, pageOf, pageQuery, setPageHeaders, toIsoDate } from "../lib/pagination";
+
+/** One row per calendar day (`date` is unique), so 366 is a year at most. */
+const BaselineListQuery = pageQuery({ defaultLimit: 30, maxLimit: 366, cursor: isoDate });
 
 const BaselineSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
@@ -32,9 +36,23 @@ export async function baselineRoutes(app: FastifyInstance) {
     return reply.code(201).send(entry);
   });
 
-  // GET /api/baseline — list all baseline entries
-  app.get("/baseline", async () => {
-    return prisma.dailyBaseline.findMany({ orderBy: { date: "asc" } });
+  // GET /api/baseline — the most recent baseline days, a page at a time
+  // (D-26, DEC-45). Each page is the newest `limit` days older than `cursor`,
+  // returned oldest first as before; `x-next-cursor` is the oldest date on the
+  // page, so passing it back loads the days before it.
+  app.get("/baseline", async (request, reply) => {
+    const { limit, cursor } = parseQuery(BaselineListQuery, request);
+    const [rows, total] = await Promise.all([
+      prisma.dailyBaseline.findMany({
+        where: cursor ? { date: { lt: new Date(cursor) } } : {},
+        orderBy: { date: "desc" },
+        take: limit + 1,
+      }),
+      prisma.dailyBaseline.count(),
+    ]);
+    const page = pageOf(rows, limit, (day) => toIsoDate(day.date));
+    setPageHeaders(reply, total, page.nextCursor);
+    return page.items.reverse();
   });
 
   // GET /api/baseline/kill-threshold — current kill threshold

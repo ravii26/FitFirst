@@ -3,7 +3,8 @@ import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { PrismaClient, Category, Gender, ColorFamily, Pattern, FitType } from "@prisma/client";
 import { badRequest } from "../lib/errors";
-import { booleanParam, parseBody, parseIdParams, parseQuery } from "../lib/validate";
+import { booleanParam, id as idSchema, parseBody, parseIdParams, parseQuery } from "../lib/validate";
+import { pageOf, pageQuery, setPageHeaders } from "../lib/pagination";
 
 const ProductCreateSchema = z.object({
   sku: z.string().min(1),
@@ -38,21 +39,39 @@ const ProductFilterSchema = z.object({
   search: z.string().trim().max(200).optional(),
 });
 
+/**
+ * The catalogue list, a page at a time (D-26, DEC-45). The dashboard asks for
+ * up to 500 so its screens behave as before; the Stage 2 screens will page.
+ */
+const ProductListQuery = ProductFilterSchema.merge(pageQuery({ defaultLimit: 50, maxLimit: 500, cursor: idSchema }));
+
 export async function productsRoutes(app: FastifyInstance) {
   const prisma: PrismaClient = (app as any).prisma;
 
-  // GET /api/products — list all products
-  app.get("/products", async (request) => {
-    const { category, gender, isActive, search } = parseQuery(ProductFilterSchema, request);
-    return prisma.product.findMany({
-      where: {
-        ...(category && { category }),
-        ...(gender && { gender }),
-        ...(isActive !== undefined && { isActive }),
-        ...(search && { OR: [{ name: { contains: search, mode: "insensitive" as const } }, { sku: { contains: search, mode: "insensitive" as const } }] }),
-      },
-      orderBy: { daysInStock: "desc" },
-    });
+  // GET /api/products — list products, a page at a time (see lib/pagination.ts)
+  app.get("/products", async (request, reply) => {
+    const { category, gender, isActive, search, limit, cursor } = parseQuery(ProductListQuery, request);
+    const where = {
+      ...(category && { category }),
+      ...(gender && { gender }),
+      ...(isActive !== undefined && { isActive }),
+      ...(search && { OR: [{ name: { contains: search, mode: "insensitive" as const } }, { sku: { contains: search, mode: "insensitive" as const } }] }),
+    };
+    const [rows, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        // Slowest-moving stock first, as before; the id breaks ties so a page
+        // boundary never skips or repeats a product with the same daysInStock.
+        orderBy: [{ daysInStock: "desc" }, { id: "asc" }],
+        take: limit + 1,
+        // A cursor whose product was deleted gives an empty page, not an error.
+        ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      }),
+      prisma.product.count({ where }),
+    ]);
+    const page = pageOf(rows, limit, (product) => product.id);
+    setPageHeaders(reply, total, page.nextCursor);
+    return page.items;
   });
 
   // GET /api/products/:id

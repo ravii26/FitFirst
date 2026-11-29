@@ -18,7 +18,7 @@
 
 1. **SP-01 test page is built** (29 Nov, on `task/SP-01-mediapipe`, not yet committed): Ravindra runs it on the laptop, a mid-range Android phone and a candidate kiosk device, then fills in [perception/SP-01_REPORT.md](perception/SP-01_REPORT.md).
 2. **Review the perception plan** ([PERCEPTION_PLAN.md](PERCEPTION_PLAN.md), draft 21 Nov): Stage P is approved (SP-01 … SP-12) and **split between the owners** (DEC-41; the "Work split" table in the checklist; `npm run brief` shows your next task). Day 1: both owners agree the shared result format (30 min); then Ravindra starts SP-01 and Het starts S7-04. Previously: an owner says "start SP-01" (the MediaPipe test page, the first code change); in parallel Claude drafts the SP-04 rule tables and the owners look for a stylist (SP-12). Start looking for a stylist who knows Indian wear to review the rule tables (DEC-37).
-3. **Accept or reject S7-04** (either owner): all four pieces are implemented and unit-tested, but `npm run test:integration` has not run against them and the dashboard's error messages have not been seen in a browser. Then **S7-02** (shared types), which starts with the Day-1 result format. D-26 asks whether the five unlimited list queries are fixed in S7-04 or left to S7-03.
+3. **Accept or reject S7-04** (either owner): all four pieces are implemented, unit-tested and integration-tested (26 Nov), and merged (PR #3). D-26 was answered on 29 Nov (DEC-45): the list limits and pagination are on `task/S7-04-d26`, awaiting its PR and Ravindra's review. Still to see in a browser: the dashboard's error messages (wrong PIN already checked by Het) and that Inventory, Baseline Log and Analytics look unchanged. Then **S7-02** (shared types), which starts with the Day-1 result format.
 4. **Pilot-shop conversation (D-04 / D-05)** in parallel: it is the main business step, and the shop's camera hardware feeds P-D2; `docs/TEAM_GUIDE.md` lists the questions for team discussion.
 
 ## Progress at a glance
@@ -49,7 +49,6 @@ Full list and trade-offs in [DECISIONS.md](DECISIONS.md).
 | D-06 / D-07 | v2 migration strategy; how stock is split into sizes | Before Stage 2 coding |
 | D-20 | When do `orgId` / `storeId` go into the database? | Before Stage 2 schema work |
 | D-21 … D-24 | Raised from the V2 target: staff-text language in assisted mode; near-miss alternatives in the staff view; staff incentives; exchange window and kiosk idle timing | With the stage that needs each |
-| D-26 | Five list queries fetch every row with no limit: fix inside S7-04, or leave to S7-03? | Before real sales volume |
 | (review) | Review the 34 **V2 draft** tasks in the checklist: keep, edit, merge or delete | Before Stage 2 is decomposed |
 
 ## Hard dates
@@ -84,6 +83,7 @@ Full list and trade-offs in [DECISIONS.md](DECISIONS.md).
 
 - `npm run test:integration` passes against all four S7-04 pieces (26 Nov 2026): migrations, session retry, snapshot consistency, answer edits, access control, purchase retry, last-unit concurrency, rollback, stock validation and metrics. Run against a throwaway Postgres 15 on 5434 created for the session, with the 47-product demo seed.
 - The live API was exercised on 26 Nov 2026 with all three apps running: a kiosk session returned 8 recommendations; a malformed session id gave 404 and a wrong kiosk key 401; and the three inputs that used to return 500 now return 400 with the bad field named (`?category=NOT_A_CATEGORY`, `?isActive=maybe`, a numeric `csvText`).
+- D-26 / DEC-45 on `task/S7-04-d26` (29 Nov 2026): `npm test` → 92 passed (15 in `src/lib/pagination.test.ts`, 3 rewritten in `src/analyticsMetrics.test.ts`); `npm run test:integration` passes with checks that the summary equals the old in-code sums (including revenue past 2^31) and that paging returns every product once, in order, with ties; lint 0 errors (68 warnings); all three builds pass.
 
 **Not verified:**
 - Commit `caa85a7` (the API's new error shape) beyond unit tests: builds, `npm run test:integration` and the dashboard's error messages in a browser were not run after it.
