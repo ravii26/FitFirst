@@ -8,3 +8,5 @@ package-lock.json
 *.md
 .venv
 __pycache__
+dist-lab
+kiosk/lab-public

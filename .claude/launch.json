@@ -4,31 +4,62 @@
     {
       "name": "kiosk",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "kiosk", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "kiosk",
+        "run",
+        "dev"
+      ],
       "port": 5174
+    },
+    {
+      "name": "kiosk-lab",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "kiosk",
+        "run",
+        "lab"
+      ],
+      "port": 5175
     },
     {
       "name": "dashboard",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "dashboard", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "dashboard",
+        "run",
+        "dev"
+      ],
       "port": 5173
     },
     {
       "name": "backend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "backend", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "backend",
+        "run",
+        "dev"
+      ],
       "port": 3008
     },
     {
       "name": "marketing",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["marketing/serve.mjs"],
+      "runtimeArgs": [
+        "marketing/serve.mjs"
+      ],
       "port": 5180
     },
     {
       "name": "ai-service",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "backend\\ai-service\\start.bat"],
+      "runtimeArgs": [
+        "/c",
+        "backend\\ai-service\\start.bat"
+      ],
       "port": 8000
     }
   ]

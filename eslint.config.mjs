@@ -12,6 +12,8 @@ export default tseslint.config(
       '**/.venv/**',
       '**/__pycache__/**',
       '**/dist/**',
+      '**/dist-lab/**',
+      'kiosk/lab-public/**',
       '**/build/**',
       'backend/uploads/**',
       'backend/prisma/migrations/**',
