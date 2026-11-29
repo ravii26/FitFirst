@@ -40,3 +40,6 @@ temp/
 Thumbs.db
 
 AI Creation/
+# Perception lab (models + build output are fetched/generated, not committed)
+kiosk/lab-public/
+kiosk/dist-lab/
