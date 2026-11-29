@@ -40,8 +40,6 @@ temp/
 Thumbs.db
 
 AI Creation/
-.env.example
-
 # Perception lab (models + build output are fetched/generated, not committed)
 kiosk/lab-public/
 kiosk/dist-lab/
