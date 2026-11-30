@@ -38,7 +38,7 @@ export default function BaselineLog() {
 
   // Fetch recent entries on mount
   useEffect(() => {
-    apiFetch(`${API}/baseline`)
+    apiFetch(`${API}/baseline?limit=5`)
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
         const entries = Array.isArray(data) ? data : [];

@@ -115,7 +115,7 @@ function LogPurchaseModal({
   const [catalogueError, setCatalogueError] = useState("");
   const requestRef = useRef({ key: crypto.randomUUID(), fingerprint: "" });
   useEffect(() => {
-    apiFetch("/api/products?isActive=true").then(r => r.json()).then(setCatalogue).catch(e => setCatalogueError(e.message));
+    apiFetch("/api/products?isActive=true&limit=500").then(r => r.json()).then(setCatalogue).catch(e => setCatalogueError(e.message));
   }, []);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

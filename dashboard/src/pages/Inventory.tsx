@@ -309,6 +309,8 @@ export default function Inventory() {
       if (filterGender) params.set("gender", filterGender);
       if (filterCategory) params.set("category", filterCategory);
       if (search) params.set("search", search);
+      // The backend pages lists (DEC-51); this screen still shows one list until Stage 2 adds paging.
+      params.set("limit", "500");
       const res = await apiFetch(`${API}/products?${params}`);
       setProducts(await res.json());
     } catch (e) { setPageError(e instanceof Error ? e.message : "Could not load products"); } finally {

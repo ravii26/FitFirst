@@ -19,7 +19,8 @@ import { scanGarmentRoutes } from "./routes/scanGarment";
 import { requireStaffSession, authRoutes } from "./authGuard";
 import { registerErrorHandling } from "./lib/errors";
 import { ConfigError, loadConfig } from "./lib/config";
-import { loggerOptions, registerRequestLogging, serverOptions } from "./lib/logger";
+import { loggerOptions, registerRequestLogging, REQUEST_ID_HEADER, serverOptions } from "./lib/logger";
+import { PAGE_HEADERS } from "./lib/pagination";
 
 // Validate the whole environment before anything else starts. A bad value
 // stops the boot here, naming the variable, rather than failing mid-request.
@@ -52,6 +53,8 @@ async function main() {
   await app.register(cors, {
     origin: [config.KIOSK_URL, config.DASHBOARD_URL],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    // Without this a browser on another origin cannot read these headers (D-26, DEC-51).
+    exposedHeaders: [...PAGE_HEADERS, REQUEST_ID_HEADER],
   });
 
   await app.register(sensible);
