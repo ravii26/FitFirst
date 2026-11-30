@@ -1,6 +1,6 @@
 /**
  * The pilot metrics, worked out from totals the database has already added up
- * (D-26, DEC-50). Before 29 Nov 2026 these functions took every purchase row
+ * (D-26, DEC-51). Before 29 Nov 2026 these functions took every purchase row
  * and every baseline day and summed them here, so `/analytics/summary` loaded
  * the whole history on each page view. The arithmetic is unchanged; only the
  * summing moved into the database.

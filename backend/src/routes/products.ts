@@ -40,7 +40,7 @@ const ProductFilterSchema = z.object({
 });
 
 /**
- * The catalogue list, a page at a time (D-26, DEC-50). The dashboard asks for
+ * The catalogue list, a page at a time (D-26, DEC-51). The dashboard asks for
  * up to 500 so its screens behave as before; the Stage 2 screens will page.
  */
 const ProductListQuery = ProductFilterSchema.merge(pageQuery({ defaultLimit: 50, maxLimit: 500, cursor: idSchema }));

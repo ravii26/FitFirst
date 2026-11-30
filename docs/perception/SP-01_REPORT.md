@@ -1,6 +1,6 @@
 # SP-01 report: MediaPipe Tasks-Vision spike
 
-> **Status: in progress — laptop and phone measured 29 Nov 2026; kiosk device and edge cases pending.** Created 29 November 2026. Fill in the three device sections and the edge-case table after Ravindra runs the test page. Scope and decision: [PERCEPTION_PLAN.md](../PERCEPTION_PLAN.md) (SP-01) and [DECISIONS.md](../DECISIONS.md) (DEC-35, DEC-36, DEC-43).
+> **Status: laptop and phone measured 29 Nov 2026. The candidate kiosk device and the remaining edge cases are deferred until a kiosk is available (Ravindra, 29 Nov 2026: "We don't have kiosk for now … we can do more after we get the kiosk").** Created 29 November 2026. Scope and decision: [PERCEPTION_PLAN.md](../PERCEPTION_PLAN.md) (SP-01) and [DECISIONS.md](../DECISIONS.md) (DEC-35, DEC-36, DEC-43).
 
 ## How to run
 
@@ -81,35 +81,35 @@ For each device, run one session and note:
 
 | Item | Value |
 |---|---|
-| Device and browser | pending |
-| Camera | pending (built-in; the SP-02 webcam is tested later) |
-| Face Landmarker: delegate | pending |
-| Face Landmarker: load (ms) | pending |
-| Face Landmarker: inference avg / p95 (ms) | pending |
-| Pose model (lite or full) | pending |
-| Pose model: delegate | pending |
-| Pose model: load (ms) | pending |
-| Pose model: inference avg / p95 (ms) | pending |
-| Selfie multiclass: delegate | pending |
-| Selfie multiclass: load (ms) | pending |
-| Selfie multiclass: inference avg / p95 (ms) | pending |
-| fps | pending |
-| Scan time, 25 frames (ms) | pending |
-| Exposure lock (yes/no) | pending |
-| White-balance lock (yes/no) | pending |
-| Notes | pending (paste the Copy results JSON here) |
+| Device and browser | deferred |
+| Camera | deferred: no kiosk yet |
+| Face Landmarker: delegate | deferred |
+| Face Landmarker: load (ms) | deferred |
+| Face Landmarker: inference avg / p95 (ms) | deferred |
+| Pose model (lite or full) | deferred |
+| Pose model: delegate | deferred |
+| Pose model: load (ms) | deferred |
+| Pose model: inference avg / p95 (ms) | deferred |
+| Selfie multiclass: delegate | deferred |
+| Selfie multiclass: load (ms) | deferred |
+| Selfie multiclass: inference avg / p95 (ms) | deferred |
+| fps | deferred |
+| Scan time, 25 frames (ms) | deferred |
+| Exposure lock (yes/no) | deferred |
+| White-balance lock (yes/no) | deferred |
+| Notes | Deferred: no kiosk device yet (29 Nov 2026). Run the lab page on it when one is available and paste the Copy results JSON here. |
 
 ## Edge cases
 
 | Edge case | What happened | Device | Pass / fail |
 |---|---|---|---|
-| No WebGL | pending | pending | pending |
-| Camera blocked | pending | pending | pending |
-| First load offline | pending | pending | pending |
+| No WebGL | deferred: run on the kiosk once available | — | deferred |
+| Camera blocked | deferred: run on the kiosk once available | — | deferred |
+| First load offline | deferred: run on the kiosk once available | — | deferred |
 | Two people in frame | Page showed the "more than one person" warning; the scan never finished (`scanMs: null`), as intended, since it needs exactly one face | Laptop, 29 Nov 06:22:58 | Pass (warning seen by Ravindra; not in the copied JSON) |
 | Dupatta or hijab | Rumal (head scarf), seated close: face found, face skin 10.3 % of frame, scan 2.4 s with all models on. Ravindra saw the scarf drawn in the **clothes** colour, not hair (hair 6 %, clothes 9.5 %), so skin samples will not come from the scarf. Seated far away (face skin 1.5 %) the face was sometimes missed: SP-05 needs a minimum face size gate | Laptop, 29 Nov 06:37:36 | Pass |
-| Very dark light | pending | pending | pending |
-| Very bright light | pending | pending | pending |
+| Very dark light | deferred: run on the kiosk once available | — | deferred |
+| Very bright light | deferred: run on the kiosk once available | — | deferred |
 
 ## First reading (29 Nov 2026)
 
@@ -117,7 +117,7 @@ For each device, run one session and note:
 - **Scan time** was 2.8 s on the laptop and 4.0 s on the phone, but with all three models running every frame. A skin-tone scan (SP-05) needs only the face and segmenter models, so its real time should be lower. Re-measure with pose switched off before judging the 3 s trigger.
 - **fps is limited by the page, not the models:** the inference times add up to about 50 ms (laptop) and 85 ms (phone), yet fps is 8 and 5. Drawing the mask overlay each frame is the likely cause.
 - **Exposure and white-balance lock did not take effect** on either camera, even though both list "manual". The page only switches the mode; Chrome may also need a fixed exposure time and colour temperature set in the same request. The page should try that before we conclude the cameras cannot lock (this matters for SP-05's light correction, DEC-36).
-- Still pending: the candidate kiosk device, and the edge-case table.
+- Deferred until a kiosk is available: the candidate kiosk device and the remaining edge cases (no WebGL, camera blocked, first load offline, very dark and very bright light).
 
 ## Second reading, after the page fixes (29 Nov 2026)
 
