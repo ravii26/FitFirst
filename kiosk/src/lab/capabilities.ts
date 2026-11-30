@@ -146,6 +146,28 @@ export async function tryLock(track: MediaStreamTrack): Promise<LockResult> {
   return { exposure, whiteBalance };
 }
 
+/**
+ * Locks exposure only and leaves white balance automatic (DEC-49). Some cameras
+ * report a fixed colour temperature (4600 K) even in automatic mode, so locking
+ * white balance at that value tints the picture.
+ */
+export async function lockExposureOnly(track: MediaStreamTrack): Promise<LockResult> {
+  const exposure = await lockOne(track, "exposure");
+  const requested = { whiteBalanceMode: "continuous" };
+  const error = await apply(track, { advanced: [requested] });
+  await sleep(300);
+  const s = getSet(track);
+  const whiteBalance: LockOutcome = {
+    verdict: "not locked",
+    attemptUsed: null,
+    requested,
+    mode: s.whiteBalanceMode,
+    value: s.colorTemperature,
+    attempts: [{ attempt: "automatic (left unlocked)", requested, error, modeAfter: s.whiteBalanceMode, valueAfter: s.colorTemperature }],
+  };
+  return { exposure, whiteBalance };
+}
+
 export async function unlock(track: MediaStreamTrack): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   for (const key of ["exposureMode", "whiteBalanceMode"]) {
