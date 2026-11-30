@@ -68,6 +68,29 @@ describe('sampleFrame', () => {
     expect(sampleFrame(frame, mask, patches, false, S)).toEqual({ ok: false, reason: 'no-skin' });
   });
 
+  it('hair is read away from its edge and from shine (lab run: wall and shine gave L* 48-51)', () => {
+    const HAIR: [number, number, number] = [40, 30, 25];
+    const { frame, mask } = scene({ skin: SKIN, hair: HAIR });
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const fx = x / W;
+        const fy = y / H;
+        if (!(fx >= 0.33 && fx <= 0.67 && fy >= 0.05 && fy < 0.19)) continue;
+        // The mask calls this hair, but its outer 8 px (2 mask cells) is really the bright wall.
+        const edge = y < 0.05 * H + 8 || y >= 0.19 * H - 8 || x < 0.33 * W + 8 || x > 0.67 * W - 8;
+        // 40% of the rest is shine from the ceiling light.
+        const shine = (x + 3 * y) % 5 < 2;
+        if (edge) frame.data.set([225, 225, 225], (y * W + x) * 4);
+        else if (shine) frame.data.set([150, 140, 130], (y * W + x) * 4);
+      }
+    }
+    const out = sampleFrame(frame, mask, patches, false, S);
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.sample.hair![0]).toBeCloseTo(lin(40), 5);
+    expect(out.sample.hair![2]).toBeCloseTo(lin(25), 5);
+  });
+
   it('covered hair and a hidden neck give no reading, not a wrong one', () => {
     const { frame, mask } = scene({ skin: SKIN, hair: null, neck: null });
     const out = sampleFrame(frame, mask, patches, false, S);

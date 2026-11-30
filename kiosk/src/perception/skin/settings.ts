@@ -61,6 +61,11 @@ export const SKIN_SETTINGS = {
   maxSkinL: 90,
   /** Hair pixels needed in a frame for the contrast reading. */
   minHairPixels: 150,
+  /** Hair pixels count only if every mask cell within this many cells (up, down, left, right) is also hair: skips the hair's edge, where the mask spills onto the background (lab run, 29 Nov: hair read L* 48–51). */
+  hairErodeCells: 2,
+  /** Hair colour is the median of the darker part: drop the darkest and brightest shares (shine from overhead light). */
+  hairTrimLow: 0.05,
+  hairTrimHigh: 0.5,
   /** A patch (forehead, cheeks, neck, hair) counts for the scan only if present in this share of good frames. */
   minPresentShare: 0.5,
 

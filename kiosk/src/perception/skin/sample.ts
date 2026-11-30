@@ -142,12 +142,30 @@ export function patchesRect(p: Patches, frameW: number, frameH: number): Rect {
 type Pool = { r: number[]; g: number[]; b: number[]; y: number[]; clipped: number; seen: number };
 
 /** Linear RGB of every usable pixel inside the hulls (and of class `cls`, unless null). */
+/** True if the mask cell and every cell within `r` cells straight up, down, left and right are class `cls`. */
+function solid(mask: MaskView, cx: number, cy: number, cls: number, r: number): boolean {
+  for (let d = 1; d <= r; d++) {
+    const pts = [
+      [cx - d, cy],
+      [cx + d, cy],
+      [cx, cy - d],
+      [cx, cy + d],
+    ];
+    for (const [x, y] of pts) {
+      if (x < 0 || y < 0 || x >= mask.width || y >= mask.height) return false;
+      if (mask.data[y * mask.width + x] !== cls) return false;
+    }
+  }
+  return true;
+}
+
 function collect(
   frame: FrameView,
   mask: MaskView | null,
   hulls: XY[][],
   cls: number | null,
   s: SkinSettings,
+  erode = 0,
 ): Pool {
   const pool: Pool = { r: [], g: [], b: [], y: [], clipped: 0, seen: 0 };
   const mx = mask ? mask.width / frame.frameW : 0;
@@ -164,10 +182,10 @@ function collect(
       for (let x = xa; x <= xb; x += s.pixelStep) {
         if (!insideConvex(hull, x + 0.5, y + 0.5)) continue;
         if (mask && cls !== null) {
-          const mi =
-            Math.min(mask.height - 1, Math.floor(y * my)) * mask.width +
-            Math.min(mask.width - 1, Math.floor(x * mx));
-          if (mask.data[mi] !== cls) continue;
+          const cy = Math.min(mask.height - 1, Math.floor(y * my));
+          const cx = Math.min(mask.width - 1, Math.floor(x * mx));
+          if (mask.data[cy * mask.width + cx] !== cls) continue;
+          if (erode > 0 && !solid(mask, cx, cy, cls, erode)) continue;
         }
         const o = ((y - frame.y0) * frame.w + (x - frame.x0)) * 4;
         const R = frame.data[o];
@@ -309,8 +327,10 @@ export function sampleFrame(
   if (skinL > s.maxSkinL) return { ok: false, reason: 'too-bright' };
   const nk = collect(frame, mask, [patches.neck], SEG.bodySkin, s);
   const neck = nk.y.length >= s.minPatchPixels ? trimmedMedian(nk, s.trimLow, s.trimHigh) : null;
-  const hr = collect(frame, mask, [patches.hair], SEG.hair, s);
-  const hair = hr.y.length >= s.minHairPixels ? trimmedMedian(hr, 0, 0) : null;
+  // Hair: away from the mask's edge, and the darker part only (lab run, 29 Nov: wall and shine lifted it to L* 48–51).
+  const hr = collect(frame, mask, [patches.hair], SEG.hair, s, s.hairErodeCells);
+  const hair =
+    hr.y.length >= s.minHairPixels ? trimmedMedian(hr, s.hairTrimLow, s.hairTrimHigh) : null;
   const card = cardExpected ? readCard(frame, patches.card, s) : null;
   return { ok: true, sample: { forehead, cheeks, neck, hair, card } };
 }

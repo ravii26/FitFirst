@@ -20,7 +20,7 @@
 
 ## Automated checks (29 Nov 2026)
 
-- `npm run test --workspace=kiosk`: 58 passed (81 after the fixes below) (colour maths against published values, including CIEDE2000 test pairs; face gates; patches, mask and trimming; grey card; depth groups D1–D5; undertone and contrast rules; every "not sure" path)
+- `npm run test --workspace=kiosk`: 58 passed (82 after the fixes below) (colour maths against published values, including CIEDE2000 test pairs; face gates; patches, mask and trimming; grey card; depth groups D1–D5; undertone and contrast rules; every "not sure" path)
 - `npm run build --workspace=kiosk`: passes, and the shopper bundle contains none of the scan code
 - `npm run build:lab --workspace=kiosk`: passes
 - `npm run lint`: 0 errors (69 warnings, as before)
@@ -101,7 +101,7 @@ Exposure locked at 125 ms, white balance automatic (DEC-49), no card.
 | 1 | turned (median 17°; 70 of 96 frames failed) | not sure, 0.45 | 51.8 / 10.2 / 8.2 | 12.4 | 1.6 / 2.9 | Cheeks only (forehead rarely usable); correctly not an answer |
 | 2 | facing (turn 5.7°, tilt 14°) | **D2**, 0.57, swatches 2–6 | 59.9 / 11.0 / 14.1 | 34.9 | 1.1 / 1.9 | First clean result: real skin colour (hue 52°), steady; forehead vs cheeks ΔE00 4.6; 2.3 s |
 
-Still open: the **hair reads L\* 48–51** (black hair should be about 15–25), probably the bright wall at the hair's edge inside the hair mask, so contrast "LOW" is likely wrong; fix proposed next (use the darker, central hair pixels). Repeatability not yet shown: two more facing scans with the lock on, three with it off; Ravindra to tap his swatch.
+Still open: the **hair reads L\* 48–51** (black hair should be about 15–25), probably the bright wall at the hair's edge inside the hair mask, so contrast "LOW" is likely wrong; **fixed 29 Nov** (Ravindra: "fix the hair reading"): hair pixels count only when the mask is hair for 2 cells all round (`hairErodeCells`), skipping the edge where the mask spills onto the wall, and the hair colour is the median of the darker half (`hairTrimLow` 0.05, `hairTrimHigh` 0.5), skipping shine from the ceiling light. A test with a wall-coloured edge and 40% shine reads the true hair colour; with the fix switched off the same test reads the shine. Not yet checked on the camera: expect hair around L\* 15–30 and contrast MEDIUM or HIGH. Repeatability not yet shown: two more facing scans with the lock on, three with it off; Ravindra to tap his swatch.
 
 ## Device runs (to fill in)
 
