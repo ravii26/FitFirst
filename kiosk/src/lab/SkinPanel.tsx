@@ -73,10 +73,10 @@ export default function SkinPanel(p: Props) {
     <div style={{ ...box, borderColor: '#6af' }}>
       <h3 style={{ margin: '0 0 6px' }}>Skin scan v2 (SP-05, internal)</h3>
       <div style={{ color: '#aaa', fontSize: 13, marginBottom: 6 }}>
-        Face model + skin mask only (no pose). Hold an 18% grey card inside the dashed box on the
-        right of the picture, or untick it. Exposure lock:{' '}
+        Face model + skin mask only (no pose). If you have an 18% grey card, tick the box below and
+        hold the card inside the dashed box on the right of the picture. Exposure lock:{' '}
         {p.locked ? 'locked' : 'not locked yet (Start skin scan tries to lock it first)'}. White
-        balance stays automatic unless the grey card is ticked.
+        balance always stays automatic; a grey card, when found, corrects the colour.
       </div>
       <label style={{ marginRight: 12 }}>
         <input

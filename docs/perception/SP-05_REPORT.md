@@ -103,6 +103,14 @@ Exposure locked at 125 ms, white balance automatic (DEC-49), no card.
 
 Still open: the **hair reads L\* 48–51** (black hair should be about 15–25), probably the bright wall at the hair's edge inside the hair mask, so contrast "LOW" is likely wrong; **fixed 29 Nov** (Ravindra: "fix the hair reading"): hair pixels count only when the mask is hair for 2 cells all round (`hairErodeCells`), skipping the edge where the mask spills onto the wall, and the hair colour is the median of the darker half (`hairTrimLow` 0.05, `hairTrimHigh` 0.5), skipping shine from the ceiling light. A test with a wall-coloured edge and 40% shine reads the true hair colour; with the fix switched off the same test reads the shine. Not yet checked on the camera: expect hair around L\* 15–30 and contrast MEDIUM or HIGH. Repeatability not yet shown: two more facing scans with the lock on, three with it off; Ravindra to tap his swatch.
 
+## Sixth laptop run, afternoon (30 Nov 2026, Ravindra)
+
+Exposure locked at 62.5 ms; "Grey card in the box" still ticked with no card, so white balance was locked at 4600 K again. Result "not sure" (`colour-cast`): cheeks L\* 47.4, a\* 4.1, b\* 0.9; forehead rarely usable (`forehead-hidden`). **Hair now reads L\* 16.5** (was 48–51): the hair fix works. Face model 79 ms and mask read 98 ms again (laptop busy or on battery).
+
+Changed (Ravindra: "Yes, do both"; DEC-50): every scan locks exposure only and leaves white balance automatic, reading the camera's real modes first (it keeps manual settings across reloads); the card box starts unticked.
+
+**What "all conditions" means here** (Ravindra asked): the scan must be *safe* in any light, answering correctly or saying "not sure" with a reason the shopper can act on. *Accuracy* across lights is a bar for the kiosk kit (SP-02), measured in SP-10 in daylight, shop LED and a warm bulb (PERCEPTION_PLAN §1, DEC-38).
+
 ## Device runs (to fill in)
 
 | Run | Device | Card | Locked | Light | Result (group · undertone · contrast · confidence) | Your pick | Scan ms | Notes |

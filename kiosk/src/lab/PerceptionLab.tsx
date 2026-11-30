@@ -69,7 +69,8 @@ export default function PerceptionLab() {
   const maskCanvasRef = useRef<HTMLCanvasElement>(null);
   const raf = useRef(0);
   const skinRef = useRef<SkinScan | null>(null);
-  const cardExpectedRef = useRef(true);
+  // No grey card until the SP-02 kit, so the box starts unticked (DEC-50).
+  const cardExpectedRef = useRef(false);
 
   const [useGpu, setUseGpu] = useState(true);
   const [poseModel, setPoseModel] = useState<"lite" | "full">("lite");
@@ -92,7 +93,7 @@ export default function PerceptionLab() {
   const [locking, setLocking] = useState(false);
   const [json, setJson] = useState("");
   const [skinFrames, setSkinFrames] = useState<number>(SKIN_SETTINGS.frames);
-  const [cardExpected, setCardExpected] = useState(true);
+  const [cardExpected, setCardExpected] = useState(false);
   const [lockForScan, setLockForScan] = useState(true);
   const [skinScanning, setSkinScanning] = useState(false);
   const [skinInfo, setSkinInfo] = useState<StepInfo | null>(null);
@@ -266,13 +267,14 @@ export default function PerceptionLab() {
       setError("Skin scan needs the face and segmenter models loaded.");
       return;
     }
-    // "Lock camera" on: lock exposure first (lab run, 29 Nov: scans ran unlocked). White balance is locked only
-    // with a grey card, which corrects colour itself; otherwise it stays automatic (DEC-49).
+    // "Lock camera" on: lock exposure only, on every scan (DEC-50). White balance always stays automatic: a
+    // grey card, when found, corrects the colour itself, and a lock at this camera's fixed 4600 K tints the picture.
     // "Lock camera" off (DEC-48): unlock; the scan then waits for automatic exposure to settle.
-    const lr = lockResult && "exposure" in lockResult ? (lockResult as LockResult) : null;
-    let locked = lr?.exposure.verdict === "locked";
-    const wbLocked = lr?.whiteBalance.verdict === "locked";
+    // Read the camera's actual modes: it keeps manual settings across page reloads.
     const track = trackRef.current;
+    const now = (track?.getSettings() ?? {}) as Record<string, unknown>;
+    let locked = now.exposureMode === "manual";
+    const wbLocked = now.whiteBalanceMode === "manual";
     const relock = async (fn: () => Promise<LockResult | null>) => {
       setLocking(true);
       try {
@@ -289,13 +291,7 @@ export default function PerceptionLab() {
         return null;
       });
       locked = false;
-    } else if (track && lockForScan && cardExpected && !(locked && wbLocked)) {
-      const r = await relock(() => tryLock(track));
-      if (r) {
-        setLockResult(r);
-        locked = r.exposure.verdict === "locked";
-      }
-    } else if (track && lockForScan && !cardExpected && (!locked || wbLocked)) {
+    } else if (track && lockForScan && (!locked || wbLocked)) {
       const r = await relock(() => lockExposureOnly(track));
       if (r) {
         setLockResult(r);

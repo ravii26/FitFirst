@@ -4,7 +4,7 @@
 
 ## Right now
 
-- **Last updated:** 29 November 2026
+- **Last updated:** 30 November 2026
 - **Target design:** `prototype_v2/` (DEC-26, 17 Nov). Its screens that had no task were added to the checklist as 34 **V2 draft** tasks (116 → 150) for the owners' review; they do not change the order of work below. Each stage gate now needs a V2 comparison first
 - **AI model per task:** tasks in Stages 0, 0.5, 1, 2 and 7 carry a tier (deep / standard / light / none); pick the model from `AGENTS.md` §4b (DEC-27)
 - **Stage:** Stage 0.5 complete (20 Nov); **Stage 1 accepted 21 Nov 2026** (D-03, DEC-33). Next is the **perception track** (DEC-32), before Stage 2
@@ -16,7 +16,7 @@
 
 ## Start here (the next three actions)
 
-1. **SP-01 accepted by Ravindra, 29 Nov 2026**, with the kiosk device and the remaining edge cases deferred until a kiosk is available ([perception/SP-01_REPORT.md](perception/SP-01_REPORT.md)). **SP-05 (skin tone v2) is built** (29 Nov, on `task/SP-05-skin-tone`, commit `37e4978` plus the hair-reading fix; PR into `architecture-changes` opened by Ravindra for Het's review; first clean laptop result D2, repeatability runs pending; plan [perception/SP-05_PLAN.md](perception/SP-05_PLAN.md), choices DEC-45): Ravindra runs the "Skin scan v2" panel on the laptop and phone and fills in [perception/SP-05_REPORT.md](perception/SP-05_REPORT.md). Send Het the draft result format (`kiosk/src/perception/skin/types.ts`) for S7-02.
+1. **SP-01 accepted by Ravindra, 29 Nov 2026**, with the kiosk device and the remaining edge cases deferred until a kiosk is available ([perception/SP-01_REPORT.md](perception/SP-01_REPORT.md)). **SP-05 (skin tone v2) is built** (29 Nov, on `task/SP-05-skin-tone`, commit `37e4978` plus the hair-reading fix; PR into `architecture-changes` opened by Ravindra for Het's review; first clean laptop result D2, hair reading fixed, exposure-only lock on every scan and card box unticked by default (DEC-50, 30 Nov, not yet committed); repeatability runs pending; plan [perception/SP-05_PLAN.md](perception/SP-05_PLAN.md), choices DEC-45): Ravindra runs the "Skin scan v2" panel on the laptop and phone and fills in [perception/SP-05_REPORT.md](perception/SP-05_REPORT.md). Send Het the draft result format (`kiosk/src/perception/skin/types.ts`) for S7-02.
 2. **Review the perception plan** ([PERCEPTION_PLAN.md](PERCEPTION_PLAN.md), draft 21 Nov): Stage P is approved (SP-01 … SP-12) and **split between the owners** (DEC-41; the "Work split" table in the checklist; `npm run brief` shows your next task). Day 1: both owners agree the shared result format (30 min); then Ravindra starts SP-01 and Het starts S7-04. Previously: an owner says "start SP-01" (the MediaPipe test page, the first code change); in parallel Claude drafts the SP-04 rule tables and the owners look for a stylist (SP-12). Start looking for a stylist who knows Indian wear to review the rule tables (DEC-37).
 3. **Accept or reject S7-04** (either owner): all four pieces are implemented, unit-tested and merged into `architecture-changes` (PR #3, 29 Nov); `npm run test:integration` passed against them on 26 Nov, but the dashboard's error messages have not been seen in a browser. Then **S7-02** (shared types), which starts with the Day-1 result format. D-26 asks whether the five unlimited list queries are fixed in S7-04 or left to S7-03.
 4. **Pilot-shop conversation (D-04 / D-05)** in parallel: it is the main business step, and the shop's camera hardware feeds P-D2; `docs/TEAM_GUIDE.md` lists the questions for team discussion.
