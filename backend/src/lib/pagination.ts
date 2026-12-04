@@ -2,26 +2,21 @@
  * One way to page a list (D-26, DEC-51; ENGINEERING_STANDARDS §4 "queries that
  * serve a list have a limit", §7 "list endpoints paginated").
  *
- * A list endpoint reads `?limit=` and `?cursor=` and answers with the rows as a
- * plain JSON array, exactly as before, plus two headers:
+ * A list endpoint reads `?limit=` and `?cursor=` and answers with the one
+ * envelope (DEC-53, lib/envelope.ts):
  *
- *   x-total-count   how many rows match the filters, across every page
- *   x-next-cursor   pass back as `?cursor=` for the next page; absent on the last
+ *   { "success": true, "data": [ …rows ], "meta": { "total": 47, "nextCursor": "…" | null } }
  *
- * The body stays a bare array on purpose: the shared success shapes are S7-02's
- * decision, and keeping the body means no caller breaks. A cursor (keyset)
- * rather than an offset so a row added or removed between two requests does
- * not shift the next page by one.
+ *   meta.total       how many rows match the filters, across every page
+ *   meta.nextCursor  pass back as `?cursor=` for the next page; null on the last
+ *
+ * Until 1 Dec 2026 these two travelled in `x-total-count` / `x-next-cursor`
+ * headers; DEC-53 moved them into the body. A cursor (keyset) rather than an
+ * offset so a row added or removed between two requests does not shift the
+ * next page by one.
  */
 
-import { FastifyReply } from "fastify";
 import { z, ZodTypeAny } from "zod";
-
-export const TOTAL_COUNT_HEADER = "x-total-count";
-export const NEXT_CURSOR_HEADER = "x-next-cursor";
-
-/** Response headers a browser on another origin may read (see the CORS setup). */
-export const PAGE_HEADERS = [TOTAL_COUNT_HEADER, NEXT_CURSOR_HEADER];
 
 /**
  * The `limit` and `cursor` query fields, to merge into a route's filter schema.
@@ -48,12 +43,6 @@ export function pageOf<T>(rows: T[], limit: number, cursorOf: (row: T) => string
   if (rows.length <= limit) return { items: rows };
   const items = rows.slice(0, limit);
   return { items, nextCursor: cursorOf(items[items.length - 1]) };
-}
-
-/** Set the two paging headers on the reply. */
-export function setPageHeaders(reply: FastifyReply, total: number, nextCursor?: string) {
-  reply.header(TOTAL_COUNT_HEADER, String(total));
-  if (nextCursor) reply.header(NEXT_CURSOR_HEADER, nextCursor);
 }
 
 /** A calendar date as `YYYY-MM-DD`, rejecting impossible ones such as 2026-02-30. */

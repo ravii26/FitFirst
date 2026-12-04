@@ -1,6 +1,9 @@
 // Recommendations Screen — Curated Showroom Collection & Lookbook
 
 import { useEffect, useState } from "react";
+import type {
+  RecommendationSnapshot, RecommendedItem, SessionAnswersInput, SessionCreateInput, SessionRef,
+} from "@fitfirst/types";
 import type { KioskSession } from "../App";
 
 const API = "/api";
@@ -11,20 +14,31 @@ const LOADING_STAGES = [
   "Curating tailored lookbook",
 ];
 
-interface RecommendedProduct {
-  rank: number;
-  score: number;
-  reasons: string[];
-  product: {
-    id: string;
-    sku: string;
-    name: string;
-    description?: string;
-    category: string;
-    price: number;
-    stockQty: number;
-    imageUrl?: string;
-    sizeMatched?: string;
+/** One pick in the snapshot (`@fitfirst/types`, S7-02). */
+type RecommendedProduct = RecommendedItem;
+
+/**
+ * Read `data` from the one response envelope (DEC-53). The kiosk still shows
+ * its own sentence on a failure; reading the server's error message instead
+ * is task S7-07 (DEC-54).
+ */
+async function readData<T>(res: Response, failure: string): Promise<T> {
+  const body = await res.json().catch(() => null);
+  if (!res.ok || body?.success !== true) throw new Error(failure);
+  return body.data as T;
+}
+
+/**
+ * The shopper's answers. An answer not given is left out, so the server's
+ * defaults apply (the same values the kiosk used to fill in itself).
+ */
+function answersOf(session: KioskSession): SessionAnswersInput {
+  return {
+    skinToneBucket: session.skinToneBucket ?? undefined,
+    bodyShapeBucket: session.bodyShapeBucket ?? undefined,
+    gender: session.gender ?? undefined,
+    sizeInput: session.sizeInput || undefined,
+    preferenceTags: session.preferenceTags,
   };
 }
 
@@ -72,20 +86,13 @@ export default function Recommendations({
     async function run() {
       try {
         if (!sessionId) {
+          const start: SessionCreateInput = { requestKey: session.requestKey, ...answersOf(session) };
           const res = await fetch(`${API}/sessions`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              requestKey: session.requestKey,
-              skinToneBucket: session.skinToneBucket || "WHEATISH",
-              bodyShapeBucket: session.bodyShapeBucket || "HOURGLASS",
-              gender: session.gender || "WOMEN",
-              sizeInput: session.sizeInput || "M",
-              preferenceTags: session.preferenceTags,
-            }),
+            body: JSON.stringify(start),
           });
-          if (!res.ok) throw new Error("Failed to initialize customer session");
-          const s = await res.json();
+          const s = await readData<SessionRef>(res, "Failed to initialize customer session");
           sessionId = s.id;
           if (!active) return;
           onSessionCreated(s.id);
@@ -93,22 +100,15 @@ export default function Recommendations({
           const res = await fetch(`${API}/sessions/${sessionId}/answers`, {
             method: "PUT",
             headers: { "Content-Type": "application/json", "x-kiosk-key": session.requestKey },
-            body: JSON.stringify({
-              skinToneBucket: session.skinToneBucket || "WHEATISH",
-              bodyShapeBucket: session.bodyShapeBucket || "HOURGLASS",
-              gender: session.gender || "WOMEN",
-              sizeInput: session.sizeInput || "M",
-              preferenceTags: session.preferenceTags,
-            }),
+            body: JSON.stringify(answersOf(session)),
           });
-          if (!res.ok) throw new Error(res.status === 409 ? "A purchase is already recorded for this visit. Please start again." : "Failed to update your answers");
+          await readData<SessionRef>(res, res.status === 409 ? "A purchase is already recorded for this visit. Please start again." : "Failed to update your answers");
           if (!active) return;
           onAnswersSaved();
         }
 
         const recRes = await fetch(`${API}/sessions/${sessionId}/recommendations`, { headers: { "x-kiosk-key": session.requestKey } });
-        if (!recRes.ok) throw new Error("Failed to fetch recommendations");
-        const data = await recRes.json();
+        const data = await readData<RecommendationSnapshot>(recRes, "Failed to fetch recommendations");
         if (!active) return;
         setRecs(data.recommendations ?? []);
         setIsSizeRelaxed(data.isSizeRelaxed ?? false);

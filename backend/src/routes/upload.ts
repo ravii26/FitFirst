@@ -2,6 +2,7 @@ import { FastifyInstance } from "fastify";
 import path from "path";
 import fs from "fs/promises";
 import { sniffImageMime } from "../imageSniff";
+import { ok } from "../lib/envelope";
 
 // Extension is derived from the sniffed MIME type, never from the
 // client-supplied filename — a spoofed filename (e.g. "x.html" sent with
@@ -38,10 +39,10 @@ export async function uploadRoutes(app: FastifyInstance) {
     await fs.writeFile(uploadPath, buffer);
 
     const publicUrl = `/uploads/${filename}`;
-    return reply.code(201).send({
+    return reply.code(201).send(ok({
       url: publicUrl,
       filename,
       mimetype: sniffedMime,
-    });
+    }));
   });
 }

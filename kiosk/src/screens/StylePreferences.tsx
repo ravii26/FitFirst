@@ -1,5 +1,7 @@
 // Style Preferences Screen — Curated Fabric & Silhouette Tagboard
 
+import type { Gender } from "@fitfirst/types";
+
 interface PrefOption {
   tag: string;
   label: string;
@@ -43,7 +45,7 @@ const KIDS_PREFS: PrefOption[] = [
   { tag: "SOLID", label: "Plain colours", category: "SURFACE" },
 ];
 
-function getPrefs(gender: "MEN" | "WOMEN" | "KIDS" | "UNISEX" | null): PrefOption[] {
+function getPrefs(gender: Gender | null): PrefOption[] {
   if (gender === "WOMEN") return WOMEN_PREFS;
   if (gender === "KIDS") return KIDS_PREFS;
   return MEN_PREFS;
@@ -55,7 +57,7 @@ export default function StylePreferences({
   onChange,
   onNext,
 }: {
-  gender: "MEN" | "WOMEN" | "KIDS" | "UNISEX" | null;
+  gender: Gender | null;
   selected: string[];
   onChange: (tags: string[]) => void;
   onNext: () => void;

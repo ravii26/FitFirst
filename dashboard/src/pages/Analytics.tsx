@@ -5,6 +5,7 @@ import {
   LineElement, PointElement, Title, Tooltip, Legend, Filler,
 } from "chart.js";
 import { Bar, Line } from "react-chartjs-2";
+import type { AnalyticsSummary, BaselineChartRow, SlowStockItem, TopRecommendation } from "@fitfirst/types";
 import { apiFetch } from "../lib/api";
 
 ChartJS.register(
@@ -14,59 +15,9 @@ ChartJS.register(
 
 const API = "/api";
 
-interface Summary {
-  sessions: { total: number; withPurchase: number };
-  conversions: {
-    totalPurchases: number;
-    recommendedPurchases: number;
-    recommendedSessions: number;
-    recommendedPurchaseRate: number;
-    totalRevenue: number;
-    recommendedRevenue: number;
-  };
-  basketValue: {
-    kioskPeriod: number;
-    baseline: number;
-    liftPct: number | null;
-  };
-  baseline: { avgUnitsPerCustomer: number; daysLogged: number };
-  recommendations: { total: number };
-  killThreshold: {
-    minBasketValueLiftPct: number;
-    minRecommendedPurchaseRate: number;
-    minUsageRatePct: number;
-    pilotWeeks: number;
-  } | null;
-  pilotVerdict: "PASSING" | "FAILING" | "INSUFFICIENT_DATA" | null;
-}
-
-interface ChartEntry {
-  date: string;
-  avgBasketValue: number;
-  totalRevenue: number;
-  totalTransactions: number;
-  isKioskActive: boolean;
-}
-
-interface TopRecommendation {
-  product: { id: string; name: string; sku: string; category: string; price: number } | undefined;
-  timesRecommended: number;
-  avgScore: number;
-  avgRank: number;
-}
-
-interface SlowStockItem {
-  id: string;
-  sku: string;
-  name: string;
-  category: string;
-  daysInStock: number;
-  stockQty: number;
-  price: number;
-  colorFamily: string;
-  fitType: string;
-  _count: { recommendations: number; purchaseEvents: number };
-}
+// Response types are shared with the backend (`@fitfirst/types`, S7-02).
+type Summary = AnalyticsSummary;
+type ChartEntry = BaselineChartRow;
 
 function fmtINR(n: number) {
   return "₹" + Math.round(n).toLocaleString("en-IN");
@@ -108,10 +59,10 @@ export default function Analytics() {
     async function load() {
       try {
         const [s, c, t, ss] = await Promise.all([
-          apiFetch(`${API}/analytics/summary`).then((r) => r.json()),
-          apiFetch(`${API}/analytics/baseline-chart`).then((r) => r.json()),
-          apiFetch(`${API}/analytics/top-recommendations`).then((r) => r.json()),
-          apiFetch(`${API}/analytics/slow-stock`).then((r) => r.json()),
+          apiFetch<Summary>(`${API}/analytics/summary`),
+          apiFetch<ChartEntry[]>(`${API}/analytics/baseline-chart`),
+          apiFetch<TopRecommendation[]>(`${API}/analytics/top-recommendations`),
+          apiFetch<SlowStockItem[]>(`${API}/analytics/slow-stock`),
         ]);
         setSummary(s);
         setChartData(c);

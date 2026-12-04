@@ -1,6 +1,6 @@
 // Gender Selection Screen — Luxury Department Panels
 
-type Gender = "MEN" | "WOMEN" | "KIDS" | "UNISEX";
+import type { Gender } from "@fitfirst/types";
 
 const options: { value: Gender; num: string; title: string; categoryLead: string; tags: string[] }[] = [
   {

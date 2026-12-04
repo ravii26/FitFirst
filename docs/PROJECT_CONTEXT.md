@@ -48,6 +48,8 @@ A **single-store pilot prototype**. Not production, not multi-tenant, not a POS.
 | Area | Path |
 |---|---|
 | Server setup, CORS, static files | `backend/src/index.ts` |
+| Shared wire types (S7-02, DEC-52) | `packages/types/` (`@fitfirst/types`): value lists, error codes, the response envelope and response types; `@fitfirst/types/schemas` holds the zod request schemas the backend validates with. Built to `dist/` (CommonJS + ES modules); a backend test fails if its lists drift from `schema.prisma` |
+| Response envelope (DEC-53) | `backend/src/lib/envelope.ts` (`ok`, `paged`, the forgotten-envelope check); errors in `backend/src/lib/errors.ts`; the dashboard reads it in `dashboard/src/lib/api.ts` (`apiFetch<T>` returns `data`, `apiFetchPage<T>` adds `meta`) |
 | API routes | `backend/src/routes/` (`sessions`, `recommendations`, `products`, `purchaseEvents`, `analytics`, `baseline`, `upload`, `scanGarment`) |
 | Auth | `backend/src/authGuard.ts` |
 | Data model | `backend/prisma/schema.prisma`, `backend/prisma/migrations/`, `backend/prisma/seed.ts` |
@@ -67,7 +69,8 @@ npm install
 docker-compose up -d                              # Postgres, host port 5434
 npm run db:deploy --workspace=backend             # migrations
 npm run dev                                       # backend 3008 + dashboard 5173 + kiosk 5174
-npm test                                          # backend unit tests (vitest)
+npm test                                          # builds packages/types, then its tests, backend and kiosk (vitest)
+npm run build:types                               # rebuild packages/types after editing it (each app's `dev` also does this first)
 npm run build                                     # all three builds
 npm run test:integration --workspace=backend      # disposable-schema Postgres checks
 npm run db:backup --workspace=backend             # ALWAYS before a migration

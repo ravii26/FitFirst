@@ -1,20 +1,12 @@
 import { FastifyInstance } from "fastify";
-import { z } from "zod";
 import { PrismaClient } from "@prisma/client";
+import { BaselineCreateSchema } from "@fitfirst/types/schemas";
 import { parseBody, parseQuery } from "../lib/validate";
-import { isoDate, pageOf, pageQuery, setPageHeaders, toIsoDate } from "../lib/pagination";
+import { ok, paged } from "../lib/envelope";
+import { isoDate, pageOf, pageQuery, toIsoDate } from "../lib/pagination";
 
 /** One row per calendar day (`date` is unique), so 366 is a year at most. */
 const BaselineListQuery = pageQuery({ defaultLimit: 30, maxLimit: 366, cursor: isoDate });
-
-const BaselineSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
-  totalTransactions: z.number().int().positive(),
-  totalRevenue: z.number().int().positive(),
-  avgUnitsPerCustomer: z.number().positive(),
-  isKioskActive: z.boolean().default(false),
-  notes: z.string().optional(),
-});
 
 export async function baselineRoutes(app: FastifyInstance) {
   const prisma: PrismaClient = (app as any).prisma;
@@ -22,7 +14,7 @@ export async function baselineRoutes(app: FastifyInstance) {
   // POST /api/baseline — log a daily sales entry (staff manual entry)
   app.post("/baseline", async (request, reply) => {
     const { date, totalTransactions, totalRevenue, avgUnitsPerCustomer, isKioskActive, notes } =
-      parseBody(BaselineSchema, request);
+      parseBody(BaselineCreateSchema, request);
 
     const parsedDate = new Date(date);
     const avgBasketValue = totalRevenue / totalTransactions;
@@ -33,14 +25,14 @@ export async function baselineRoutes(app: FastifyInstance) {
       create: { date: parsedDate, totalTransactions, totalRevenue, avgBasketValue, avgUnitsPerCustomer, isKioskActive, notes },
     });
 
-    return reply.code(201).send(entry);
+    return reply.code(201).send(ok(entry));
   });
 
   // GET /api/baseline — the most recent baseline days, a page at a time
   // (D-26, DEC-51). Each page is the newest `limit` days older than `cursor`,
-  // returned oldest first as before; `x-next-cursor` is the oldest date on the
-  // page, so passing it back loads the days before it.
-  app.get("/baseline", async (request, reply) => {
+  // returned oldest first as before; `meta.nextCursor` is the oldest date on
+  // the page, so passing it back loads the days before it (DEC-53).
+  app.get("/baseline", async (request) => {
     const { limit, cursor } = parseQuery(BaselineListQuery, request);
     const [rows, total] = await Promise.all([
       prisma.dailyBaseline.findMany({
@@ -51,13 +43,12 @@ export async function baselineRoutes(app: FastifyInstance) {
       prisma.dailyBaseline.count(),
     ]);
     const page = pageOf(rows, limit, (day) => toIsoDate(day.date));
-    setPageHeaders(reply, total, page.nextCursor);
-    return page.items.reverse();
+    return paged(page.items.reverse(), total, page.nextCursor);
   });
 
-  // GET /api/baseline/kill-threshold — current kill threshold
+  // GET /api/baseline/kill-threshold — current kill threshold; `data: null` until one is set
   app.get("/baseline/kill-threshold", async () => {
-    return prisma.killThreshold.findFirst({ orderBy: { createdAt: "desc" } });
+    return ok(await prisma.killThreshold.findFirst({ orderBy: { createdAt: "desc" } }));
   });
 }
 

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "workspaces": [
+    "packages/types",
     "backend",
     "dashboard",
     "kiosk"
@@ -10,16 +11,17 @@
   "scripts": {
     "brief": "node scripts/session-brief.mjs",
     "docs:check": "node scripts/docs-check.mjs",
-    "dev": "concurrently \"npm run dev --workspace=backend\" \"npm run dev --workspace=dashboard\" \"npm run dev --workspace=kiosk\"",
-    "build": "npm run build --workspace=backend && npm run build --workspace=dashboard && npm run build --workspace=kiosk",
-    "test": "npm run test --workspace=backend && npm run test --workspace=kiosk",
+    "dev": "npm run build:types && concurrently \"npm run dev --ignore-scripts --workspace=backend\" \"npm run dev --ignore-scripts --workspace=dashboard\" \"npm run dev --ignore-scripts --workspace=kiosk\"",
+    "build": "npm run build:types && npm run build --workspace=backend && npm run build --workspace=dashboard && npm run build --workspace=kiosk",
+    "test": "npm run build:types && npm run test --workspace=@fitfirst/types && npm run test --workspace=backend && npm run test --workspace=kiosk",
     "db:migrate": "npm run db:migrate --workspace=backend",
     "db:seed": "npm run db:seed --workspace=backend",
     "db:reset": "npm run db:reset --workspace=backend",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "build:types": "npm run build --workspace=@fitfirst/types"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

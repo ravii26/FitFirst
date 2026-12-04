@@ -3,6 +3,7 @@ import { PrismaClient, Prisma } from "@prisma/client";
 import { scoreProducts, explainScore } from "../scoring/engine";
 import { getAdjacentSizes, matchingSize, selectedSizes } from "../scoring/sizes";
 import { parseIdParams } from "../lib/validate";
+import { ok } from "../lib/envelope";
 
 export async function recommendationsRoutes(app: FastifyInstance) {
   const prisma: PrismaClient = (app as any).prisma;
@@ -11,7 +12,8 @@ export async function recommendationsRoutes(app: FastifyInstance) {
     const authorized = await prisma.customerSession.findUnique({ where: { id } });
     if (!authorized) return reply.notFound("Session not found");
     if (!authorized.requestKey || request.headers["x-kiosk-key"] !== authorized.requestKey) return reply.unauthorized("This kiosk session is unavailable. Please start again.");
-    return prisma.$transaction(async tx => {
+    // The snapshot is stored bare and wrapped on the way out, so stored snapshots stay as they are.
+    return ok(await prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
       const session = await tx.customerSession.findUniqueOrThrow({ where: { id } });
       if (session.recommendationSnapshot) return session.recommendationSnapshot;
@@ -37,6 +39,6 @@ export async function recommendationsRoutes(app: FastifyInstance) {
       await tx.recommendation.createMany({ data: scored.map(r => ({ sessionId: session.id, productId: r.productId, rank: r.rank, score: r.score })) });
       await tx.customerSession.update({ where: { id: session.id }, data: { recommendationSnapshot: snapshot as unknown as Prisma.InputJsonValue } });
       return snapshot;
-    });
+    }));
   });
 }

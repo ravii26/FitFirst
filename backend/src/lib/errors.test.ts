@@ -19,7 +19,7 @@ async function buildApp() {
 }
 
 describe("the API error contract", () => {
-  it("shapes an AppError as { error: { code, message } } with the code's status", async () => {
+  it("shapes an AppError as { success: false, error: { code, message } } with the code's status", async () => {
     const app = await buildApp();
     app.get("/boom", async () => {
       throw notFound("Session not found");
@@ -28,7 +28,7 @@ describe("the API error contract", () => {
     const res = await app.inject({ url: "/boom" });
 
     expect(res.statusCode).toBe(404);
-    expect(res.json()).toEqual({ error: { code: "NOT_FOUND", message: "Session not found" } });
+    expect(res.json()).toEqual({ success: false, error: { code: "NOT_FOUND", message: "Session not found" } });
   });
 
   it("omits details when there are none, and includes them when there are", async () => {
@@ -83,7 +83,7 @@ describe("the API error contract", () => {
     const res = await app.inject({ url: "/sensible" });
 
     expect(res.statusCode).toBe(409);
-    expect(res.json()).toEqual({ error: { code: "CONFLICT", message: "Start a new request" } });
+    expect(res.json()).toEqual({ success: false, error: { code: "CONFLICT", message: "Start a new request" } });
   });
 
   it("hides the cause of an unexpected error behind INTERNAL", async () => {
@@ -96,6 +96,7 @@ describe("the API error contract", () => {
 
     expect(res.statusCode).toBe(500);
     expect(res.json()).toEqual({
+      success: false,
       error: { code: "INTERNAL", message: "Unable to complete the request. Please try again." },
     });
     expect(res.payload).not.toContain("ECONNREFUSED");
@@ -107,6 +108,7 @@ describe("the API error contract", () => {
     const res = await app.inject({ url: "/nope" });
 
     expect(res.statusCode).toBe(404);
+    expect(res.json().success).toBe(false);
     expect(res.json().error.code).toBe("NOT_FOUND");
   });
 

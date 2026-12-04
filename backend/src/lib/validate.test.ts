@@ -66,7 +66,7 @@ describe("the shared request validation", () => {
     for (const bad of ["not-an-id", "123", "' OR 1=1 --"]) {
       const res = await app.inject({ url: `/thing/${encodeURIComponent(bad)}` });
       expect(res.statusCode, `path "${bad}" should not reach the handler`).toBe(404);
-      expect(res.json()).toEqual({ error: { code: "NOT_FOUND", message: "Thing not found" } });
+      expect(res.json()).toEqual({ success: false, error: { code: "NOT_FOUND", message: "Thing not found" } });
     }
     await app.close();
   });

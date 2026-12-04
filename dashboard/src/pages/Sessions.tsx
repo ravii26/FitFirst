@@ -1,64 +1,50 @@
 import React, { useEffect, useState, useRef } from "react";
 import { format } from "date-fns";
+import type { BodyShapeBucket, Gender, Product, PurchaseEventCreateInput, SessionSummary, SkinToneBucket } from "@fitfirst/types";
 import { apiFetch } from "../lib/api";
 
 const API = "/api";
 const ITEMS_PER_PAGE = 10;
 const DISMISSED_KEY = "fitfirst-dismissed-sessions";
 
-interface RecommendationItem {
-  rank: number;
-  score: number;
-  productId: string;
-  product?: { name: string; sku: string; price: number; category?: string };
-}
-
-interface Session {
-  id: string;
-  skinToneBucket: string;
-  bodyShapeBucket: string;
-  gender: string;
-  sizeInput: string;
-  preferenceTags: string[];
-  createdAt: string;
-  recommendations: RecommendationItem[];
-  purchaseEvents: { wasRecommended: boolean; amount: number; productId?: string }[];
-}
+/** One row of `GET /sessions` (`@fitfirst/types`, S7-02). */
+type Session = SessionSummary;
 
 function shortCode(sessionId: string): string {
   return sessionId.slice(-6).toUpperCase();
 }
 
+// Each label map is keyed by its shared list, so a new value without a label fails the build.
 function formatTone(tone: string): string {
-  const map: Record<string, string> = {
+  const map: Record<SkinToneBucket, string> = {
     // Same neutral labels the kiosk shows (DEC-24).
     FAIR: "Tone 1",
     WHEATISH: "Tone 2",
     MEDIUM: "Tone 3",
     DEEP: "Tone 4",
   };
-  return map[tone] || tone.replace(/_/g, " ");
+  return map[tone as SkinToneBucket] || tone.replace(/_/g, " ");
 }
 
 function formatShape(shape: string): string {
-  const map: Record<string, string> = {
+  const map: Record<BodyShapeBucket, string> = {
     RECTANGLE: "Athletic & Straight",
     TRIANGLE: "Pear / A-Line",
     INVERTED_T: "Broad Shoulder",
     HOURGLASS: "Curvy & Defined",
   };
-  return map[shape] || shape.replace(/_/g, " ");
+  return map[shape as BodyShapeBucket] || shape.replace(/_/g, " ");
 }
 
 function formatGender(gender?: string): string {
   if (!gender) return "All Collections";
-  const map: Record<string, string> = {
+  const map: Record<Gender, string> = {
     MEN: "Men's Collection",
     WOMEN: "Women's Collection",
     KIDS: "Junior Collection",
     UNISEX: "Unisex / Universal",
   };
-  return map[gender] || gender;
+  return map[gender as Gender] || gender;
 }
 
 function formatSessionDate(dateStr?: string): string {
@@ -110,12 +96,12 @@ function LogPurchaseModal({
   const [amount, setAmount] = useState(
     session.recommendations[0]?.product?.price?.toString() ?? ""
   );
-  const [catalogue, setCatalogue] = useState<{ id: string; name: string; sku: string; price: number; stockQty: number; isActive: boolean }[]>([]);
+  const [catalogue, setCatalogue] = useState<Pick<Product, "id" | "name" | "sku" | "price" | "stockQty" | "isActive">[]>([]);
   const [productSearch, setProductSearch] = useState("");
   const [catalogueError, setCatalogueError] = useState("");
   const requestRef = useRef({ key: crypto.randomUUID(), fingerprint: "" });
   useEffect(() => {
-    apiFetch("/api/products?isActive=true&limit=500").then(r => r.json()).then(setCatalogue).catch(e => setCatalogueError(e.message));
+    apiFetch<Product[]>("/api/products?isActive=true&limit=500").then(setCatalogue).catch(e => setCatalogueError(e.message));
   }, []);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,21 +116,19 @@ function LogPurchaseModal({
     setSaving(true);
     setError(null);
     try {
-      const res = await apiFetch(`${API}/purchase-events`, {
+      // The server works out whether the item was recommended, so it is not sent.
+      const sale: PurchaseEventCreateInput = {
+        requestKey: requestRef.current.key,
+        sessionId: session.id,
+        productId: selectedProductId,
+        amount: Number(amount),
+      };
+      // apiFetch throws an ApiError carrying the server's message on any failure.
+      await apiFetch(`${API}/purchase-events`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          requestKey: requestRef.current.key,
-          sessionId: session.id,
-          productId: selectedProductId,
-          wasRecommended: session.recommendations.some((r) => r.productId === selectedProductId),
-          amount: Number(amount),
-        }),
+        body: JSON.stringify(sale),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message ?? "Failed to log purchase");
-      }
       setSuccess(true);
       setTimeout(() => { onSaved(); onClose(); }, 1200);
     } catch (err: any) {
@@ -379,8 +363,7 @@ export default function Sessions() {
   const loadSessions = () => {
     setLoadError("");
     setLoading(true);
-    apiFetch(`${API}/sessions`)
-      .then((r) => r.json())
+    apiFetch<Session[]>(`${API}/sessions`)
       .then((data) => {
         const loadedSessions = Array.isArray(data) ? data : [];
         setSessions(loadedSessions);

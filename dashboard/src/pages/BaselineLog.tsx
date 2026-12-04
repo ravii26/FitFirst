@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { apiFetch } from "../lib/api";
+import type { BaselineCreateInput, BaselineDay } from "@fitfirst/types";
+import { apiFetch, apiFetchPage } from "../lib/api";
 
 const API = "/api";
 
@@ -12,14 +13,8 @@ interface FormData {
   notes: string;
 }
 
-interface BaselineEntry {
-  date: string;
-  totalTransactions: number;
-  totalRevenue: number;
-  avgUnitsPerCustomer: number;
-  isKioskActive: boolean;
-  notes?: string;
-}
+/** One logged day (`@fitfirst/types`, S7-02). */
+type BaselineEntry = BaselineDay;
 
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
@@ -38,11 +33,9 @@ export default function BaselineLog() {
 
   // Fetch recent entries on mount
   useEffect(() => {
-    apiFetch(`${API}/baseline?limit=5`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => {
-        const entries = Array.isArray(data) ? data : [];
-        setRecentEntries(entries.slice(-5).reverse());
+    apiFetchPage<BaselineEntry>(`${API}/baseline?limit=5`)
+      .then(({ data }) => {
+        setRecentEntries(data.slice(-5).reverse());
       })
       .catch(() => {});
   }, [status]);
@@ -66,23 +59,20 @@ export default function BaselineLog() {
     setMessage("");
 
     try {
-      const res = await apiFetch(`${API}/baseline`, {
+      const day: BaselineCreateInput = {
+        date: form.date,
+        totalTransactions: parseInt(form.totalTransactions),
+        totalRevenue: parseInt(form.totalRevenue),
+        avgUnitsPerCustomer: parseFloat(form.avgUnitsPerCustomer),
+        isKioskActive: form.isKioskActive,
+        notes: form.notes || undefined,
+      };
+      // apiFetch throws an ApiError carrying the server's message on any failure.
+      await apiFetch(`${API}/baseline`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date: form.date,
-          totalTransactions: parseInt(form.totalTransactions),
-          totalRevenue: parseInt(form.totalRevenue),
-          avgUnitsPerCustomer: parseFloat(form.avgUnitsPerCustomer),
-          isKioskActive: form.isKioskActive,
-          notes: form.notes || undefined,
-        }),
+        body: JSON.stringify(day),
       });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message ?? "Error saving entry");
-      }
 
       setStatus("success");
       setMessage(`Entry saved for ${form.date}`);

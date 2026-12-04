@@ -1,0 +1,39 @@
+{
+  "name": "@fitfirst/types",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What crosses the wire between the backend, dashboard and kiosk: value lists, error codes, the response envelope, request schemas and response types (S7-02, DEC-52, DEC-53).",
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/cjs/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/cjs/schemas.d.ts",
+      "import": "./dist/esm/schemas.js",
+      "require": "./dist/cjs/schemas.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "schemas": ["dist/cjs/schemas.d.ts"]
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepare": "node scripts/build.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5",
+    "vitest": "^1.6.0"
+  }
+}
