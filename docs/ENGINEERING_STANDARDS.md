@@ -65,7 +65,8 @@ docs/
 ## 4. Backend conventions
 
 - **Validation:** every route validates `params`, `query` and `body` with `zod` at the edge. Services receive typed, already-valid input.
-- **Errors:** one error shape for the whole API, `{ error: { code, message } }`, with stable `code` strings the frontends can switch on. Services throw typed errors; one handler maps them to HTTP status. No string-matching on messages.
+- **Responses (DEC-53):** every JSON reply is one envelope. Success: `{ success: true, data, meta? }` (`data` is `null`, never `[]`, when there is nothing; `meta: { total, nextCursor }` only on lists that page). A route returns `ok(data)` or `paged(...)` from `backend/src/lib/envelope.ts`; outside production a reply without the envelope fails loudly. Not wrapped: a 204 and files under `/uploads/`.
+- **Errors:** one error shape for the whole API, `{ success: false, error: { code, message, details? } }`, with stable `code` strings the frontends can switch on. Services throw typed errors; one handler maps them to HTTP status. No string-matching on messages.
 - **Logging:** structured (Fastify's logger), one line per request, a request ID, and never a PIN, token, API key, photo or personal field. Customer data is logged by ID only.
 - **Config:** read environment variables in one `lib/config.ts`, validate on boot, fail fast with a clear message. No `process.env` anywhere else. Never print `.env` values.
 - **Database:** schema changes go through a checked-in migration, after `npm run db:backup`. Multi-row writes use a transaction. Queries that serve a list have a limit.

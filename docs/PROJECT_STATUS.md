@@ -4,7 +4,7 @@
 
 ## Right now
 
-- **Last updated:** 30 November 2026
+- **Last updated:** 5 December 2026
 - **Target design:** `prototype_v2/` (DEC-26, 17 Nov). Its screens that had no task were added to the checklist as 34 **V2 draft** tasks (116 → 150) for the owners' review; they do not change the order of work below. Each stage gate now needs a V2 comparison first
 - **AI model per task:** tasks in Stages 0, 0.5, 1, 2 and 7 carry a tier (deep / standard / light / none); pick the model from `AGENTS.md` §4b (DEC-27)
 - **Stage:** Stage 0.5 complete (20 Nov); **Stage 1 accepted 21 Nov 2026** (D-03, DEC-33). Next is the **perception track** (DEC-32), before Stage 2
@@ -18,7 +18,7 @@
 
 1. **SP-01 accepted by Ravindra, 29 Nov 2026**, with the kiosk device and the remaining edge cases deferred until a kiosk is available ([perception/SP-01_REPORT.md](perception/SP-01_REPORT.md)). **SP-05 (skin tone v2) is built** (29 Nov, on `task/SP-05-skin-tone`, commit `37e4978` plus the hair-reading fix; PR into `architecture-changes` opened by Ravindra for Het's review; first clean laptop result D2, hair reading fixed, exposure-only lock on every scan and card box unticked by default (DEC-50, 30 Nov, not yet committed); repeatability runs pending; plan [perception/SP-05_PLAN.md](perception/SP-05_PLAN.md), choices DEC-45): Ravindra runs the "Skin scan v2" panel on the laptop and phone and fills in [perception/SP-05_REPORT.md](perception/SP-05_REPORT.md). Send Het the draft result format (`kiosk/src/perception/skin/types.ts`) for S7-02.
 2. **Review the perception plan** ([PERCEPTION_PLAN.md](PERCEPTION_PLAN.md), draft 21 Nov): Stage P is approved (SP-01 … SP-12) and **split between the owners** (DEC-41; the "Work split" table in the checklist; `npm run brief` shows your next task). Day 1: both owners agree the shared result format (30 min); then Ravindra starts SP-01 and Het starts S7-04. Previously: an owner says "start SP-01" (the MediaPipe test page, the first code change); in parallel Claude drafts the SP-04 rule tables and the owners look for a stylist (SP-12). Start looking for a stylist who knows Indian wear to review the rule tables (DEC-37).
-3. **Accept or reject S7-04** (either owner): all four pieces are implemented, unit-tested and integration-tested (26 Nov), and merged (PR #3). D-26 was answered on 29 Nov (DEC-51): the list limits and pagination are on `task/S7-04-d26`, awaiting its PR and Ravindra's review. Still to see in a browser: the dashboard's error messages (wrong PIN already checked by Het) and that Inventory, Baseline Log and Analytics look unchanged. Then **S7-02** (shared types), which starts with the Day-1 result format.
+3. **Accept or reject S7-04** (either owner): all four pieces and the D-26 pagination (DEC-51) are merged (PR #3, PR #5). Still to see in a browser: the dashboard's error messages (wrong PIN already checked by Het) and that Inventory, Baseline Log and Analytics look unchanged. **S7-02 is built and in review as PR #6** (opened 5 Dec; CI fixes DEC-55; the database now runs in Docker): the decisions were answered as DEC-52 … DEC-54 — a shared `packages/types` with the request schemas, and **one `{ success, data, meta? }` envelope on every endpoint** (paging moved from headers into `meta`). Next: Ravindra reviews and merges PR #6 once CI is green; the result-format meeting adds step 4; then S7-07 (the three visible mismatches, DEC-54) and S7-03
 4. **Pilot-shop conversation (D-04 / D-05)** in parallel: it is the main business step, and the shop's camera hardware feeds P-D2; `docs/TEAM_GUIDE.md` lists the questions for team discussion.
 
 ## Progress at a glance
@@ -34,8 +34,8 @@
 | 4 — Measurement and deployment | 0 | 0 | 13 | 13 | Planned |
 | 5 — Recommendation evidence and AI | 0 | 0 | 14 | 14 | Planned |
 | 6 — Multi-store and commercial | 0 | 0 | 20 | 20 | Planned |
-| 7 — Engineering foundations (parallel) | 0 | 2 | 4 | 6 | S7-01 implemented (CI green on GitHub since 20 Nov), not accepted; S7-02 … S7-06 unblocked by DEC-33; **S7-04 fully implemented 25 Nov** (error shape `caa85a7`, config module, shared validation, structured logging), awaiting acceptance |
-| **Total** | **26** | **4** | **132** | **162** | |
+| 7 — Engineering foundations (parallel) | 0 | 3 | 4 | 7 | S7-01 implemented (CI green on GitHub since 20 Nov), not accepted; S7-02 … S7-06 unblocked by DEC-33; **S7-04 fully implemented 25 Nov** (error shape `caa85a7`, config module, shared validation, structured logging), awaiting acceptance; **S7-02 built 1 Dec** (shared `packages/types`, one response envelope, DEC-52 … DEC-53), awaiting a browser check and PR; S7-07 added (DEC-54) |
+| **Total** | **26** | **5** | **132** | **163** | |
 
 Update these counts whenever you tick an item in [END_TO_END_CHECKLIST.md](END_TO_END_CHECKLIST.md).
 

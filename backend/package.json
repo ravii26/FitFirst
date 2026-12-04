@@ -4,6 +4,7 @@
   "private": true,
   "main": "dist/index.js",
   "scripts": {
+    "predev": "npm run build --prefix ../packages/types",
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
@@ -23,6 +24,7 @@
     "@fastify/multipart": "^7.7.3",
     "@fastify/sensible": "^5.5.0",
     "@fastify/static": "^6.12.0",
+    "@fitfirst/types": "0.1.0",
     "@prisma/client": "^5.14.0",
     "dotenv": "^16.4.5",
     "fastify": "^4.27.0",

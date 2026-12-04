@@ -3,7 +3,8 @@ import Fastify from "fastify";
 import sensible from "@fastify/sensible";
 import { registerErrorHandling } from "./errors";
 import { id, parseQuery } from "./validate";
-import { isoDate, NEXT_CURSOR_HEADER, pageOf, pageQuery, setPageHeaders, TOTAL_COUNT_HEADER } from "./pagination";
+import { isoDate, pageOf, pageQuery } from "./pagination";
+import { paged } from "./envelope";
 import { ChartRangeQuery } from "../routes/analytics";
 
 const CUID = "clz9k2h4x0000qwerty123456";
@@ -14,12 +15,11 @@ async function buildApp() {
   await app.register(sensible);
   registerErrorHandling(app);
   const rows = Array.from({ length: 7 }, (_, i) => ({ id: `row${i}` }));
-  app.get("/list", async (request, reply) => {
+  app.get("/list", async (request) => {
     const { limit, cursor } = parseQuery(pageQuery({ defaultLimit: 3, maxLimit: 5, cursor: id }), request);
     const start = cursor ? rows.findIndex((r) => r.id === cursor) + 1 : 0;
     const page = pageOf(rows.slice(start, start + limit + 1), limit, (r) => r.id);
-    setPageHeaders(reply, rows.length, page.nextCursor);
-    return page.items;
+    return paged(page.items, rows.length, page.nextCursor);
   });
   return app;
 }
@@ -29,10 +29,19 @@ describe("list paging", () => {
     const app = await buildApp();
     const res = await app.inject({ url: "/list" });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual([{ id: "row0" }, { id: "row1" }, { id: "row2" }]);
-    expect(res.headers[TOTAL_COUNT_HEADER]).toBe("7");
-    expect(res.headers[NEXT_CURSOR_HEADER]).toBe("row2");
+    expect(res.json()).toEqual({
+      success: true,
+      data: [{ id: "row0" }, { id: "row1" }, { id: "row2" }],
+      meta: { total: 7, nextCursor: "row2" },
+    });
+    // DEC-53 moved these into `meta`; the old headers are gone.
+    expect(res.headers["x-total-count"]).toBeUndefined();
+    expect(res.headers["x-next-cursor"]).toBeUndefined();
     await app.close();
+  });
+
+  it("says nextCursor: null, not a missing field, on the last page", () => {
+    expect(paged([{ id: "row6" }], 7)).toEqual({ success: true, data: [{ id: "row6" }], meta: { total: 7, nextCursor: null } });
   });
 
   it.each(["0", "6", "abc", "1.5", "-1", ""])("rejects limit=%s with the one error shape, naming the field", async (limit) => {

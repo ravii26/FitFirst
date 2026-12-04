@@ -5,11 +5,13 @@ import multipart from "@fastify/multipart";
 import FormData from "form-data";
 import { scanGarmentRoutes } from "./scanGarment";
 import { registerErrorHandling } from "../lib/errors";
+import { registerEnvelopeCheck } from "../lib/envelope";
 
 async function buildApp() {
   const app = Fastify();
   await app.register(sensible);
   registerErrorHandling(app);
+  registerEnvelopeCheck(app);
   await app.register(multipart);
   await app.register(scanGarmentRoutes, { prefix: "/api" });
   return app;
@@ -57,7 +59,8 @@ describe("POST /api/scan-garment", () => {
     const res = await app.inject({ method: "POST", url: "/api/scan-garment", ...req });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json();
+    expect(res.json().success).toBe(true);
+    const body = res.json().data;
     expect(body.aiServiceAvailable).toBe(true);
     expect(body.predictions).toEqual(fakePredictions);
   });
@@ -89,7 +92,8 @@ describe("POST /api/scan-garment", () => {
     // Deliberately 200, not 5xx — the caller (dashboard) treats this as a
     // recoverable "fall back to manual tagging" signal, not a hard failure.
     expect(res.statusCode).toBe(200);
-    const body = res.json();
+    expect(res.json().success).toBe(true);
+    const body = res.json().data;
     expect(body.aiServiceAvailable).toBe(false);
     expect(body.error).toBeTruthy();
   });
@@ -102,7 +106,7 @@ describe("POST /api/scan-garment", () => {
     const res = await app.inject({ method: "POST", url: "/api/scan-garment", ...req });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json().aiServiceAvailable).toBe(false);
+    expect(res.json().data.aiServiceAvailable).toBe(false);
   });
 });
 
@@ -127,7 +131,8 @@ describe("GET /api/scan-garment/health", () => {
     const res = await app.inject({ method: "GET", url: "/api/scan-garment/health" });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json();
+    expect(res.json().success).toBe(true);
+    const body = res.json().data;
     expect(body.aiServiceAvailable).toBe(true);
     expect(body.ai_status).toBe("failed");
     expect(body.active_engine).toBe("heuristic");
@@ -141,7 +146,8 @@ describe("GET /api/scan-garment/health", () => {
     const res = await app.inject({ method: "GET", url: "/api/scan-garment/health" });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json();
+    expect(res.json().success).toBe(true);
+    const body = res.json().data;
     expect(body.aiServiceAvailable).toBe(false);
     expect(body.error).toBeTruthy();
   });
@@ -152,6 +158,6 @@ describe("GET /api/scan-garment/health", () => {
     const app = await buildApp();
     const res = await app.inject({ method: "GET", url: "/api/scan-garment/health" });
 
-    expect(res.json().aiServiceAvailable).toBe(false);
+    expect(res.json().data.aiServiceAvailable).toBe(false);
   });
 });

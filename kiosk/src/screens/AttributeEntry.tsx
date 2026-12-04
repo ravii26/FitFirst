@@ -1,10 +1,8 @@
 // Attribute Entry Screen — Editorial Dual-Matrix Tone & Silhouette
 
 import { useState } from "react";
+import type { BodyShapeBucket as BodyShape, SkinToneBucket as SkinTone } from "@fitfirst/types";
 import { SKIN_TONE_LABEL } from "../utils/toneLabels";
-
-type SkinTone = "FAIR" | "WHEATISH" | "MEDIUM" | "DEEP";
-type BodyShape = "RECTANGLE" | "TRIANGLE" | "INVERTED_T" | "HOURGLASS";
 
 const SKIN_TONES: { value: SkinTone; label: string; sub: string; color: string }[] = [
   // Shopper-facing labels are neutral numbers (DEC-24), shared with the camera screen.

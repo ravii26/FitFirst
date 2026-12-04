@@ -1,19 +1,14 @@
 import React, { useEffect, useState } from "react";
+import {
+  CATEGORIES, COLOR_FAMILIES, FIT_TYPES, PATTERNS,
+  type BulkImportResult, type Product, type ProductCreateInput, type ScanHealth, type ScanResult, type UploadResult,
+} from "@fitfirst/types";
 import { apiFetch, ApiError } from "../lib/api";
 
 const API = "/api";
 
-const CATEGORIES = [
-  "KURTA","SAREE","SALWAR_KAMEEZ","LEHENGA","SHERWANI","DHOTI","DUPATTA",
-  "SHIRT","TROUSERS","JEANS","DRESS","SKIRT","JACKET",
-  "KIDS_KURTA","KIDS_SHIRT","KIDS_TROUSERS","KIDS_DRESS","ACCESSORIES",
-];
-
-// ── Enum values must exactly match schema.prisma ──────────────────────────────
-const COLOR_FAMILIES = [
-  "WHITE", "CREAM_IVORY", "LIGHT_PASTELS", "WARM_EARTH",
-  "BRIGHT_WARM", "BRIGHT_COOL", "DARK_NEUTRAL", "JEWEL_TONES", "MULTICOLOR",
-];
+// The value lists come from `@fitfirst/types` (S7-02), which a backend test
+// keeps equal to schema.prisma. Only the display labels live here.
 const COLOR_FAMILY_LABELS: Record<string, string> = {
   WHITE:          "White",
   CREAM_IVORY:    "Cream / Ivory",
@@ -26,10 +21,6 @@ const COLOR_FAMILY_LABELS: Record<string, string> = {
   MULTICOLOR:     "Multicolor / Mixed",
 };
 
-const FIT_TYPES = [
-  "SLIM", "REGULAR", "RELAXED_LOOSE", "FLARED_ANARKALI",
-  "STRAIGHT_CUT", "A_LINE", "WRAPAROUND", "TAILORED_STRUCTURED",
-];
 const FIT_TYPE_LABELS: Record<string, string> = {
   SLIM:                "Slim Fit",
   REGULAR:             "Regular Fit",
@@ -41,10 +32,6 @@ const FIT_TYPE_LABELS: Record<string, string> = {
   TAILORED_STRUCTURED: "Tailored / Structured",
 };
 
-const PATTERNS = [
-  "SOLID", "STRIPES", "CHECKS", "FLORAL", "GEOMETRIC",
-  "PAISLEY", "EMBROIDERED", "BLOCK_PRINT", "ABSTRACT", "ANIMAL_PRINT",
-];
 const PATTERN_LABELS: Record<string, string> = {
   SOLID:        "Solid",
   STRIPES:      "Stripes",
@@ -72,24 +59,6 @@ const genderBadge: Record<string, string> = {
   MEN: "badge-blue", WOMEN: "badge-amber", KIDS: "badge-green", UNISEX: "badge-gray",
 };
 
-interface Product {
-  id: string;
-  sku: string;
-  name: string;
-  category: string;
-  gender: string;
-  colorFamily: string;
-  pattern: string;
-  fitType: string;
-  price: number;
-  stockQty: number;
-  daysInStock: number;
-  imageUrl?: string;
-  isActive: boolean;
-  aiTagged?: boolean;
-  aiEngine?: string | null;
-  aiConfidence?: Record<string, number> | null;
-}
 
 // Attributes the AI tagger fills in, in the order the chips show them.
 const AI_ATTRIBUTES = [
@@ -150,13 +119,10 @@ export default function Inventory() {
       formData.append("file", file);
 
       // 1. Call AI scanner microservice via backend proxy
-      const scanRes = await apiFetch(`${API}/scan-garment`, {
+      const scanData = await apiFetch<ScanResult>(`${API}/scan-garment`, {
         method: "POST",
         body: formData,
       });
-
-      if (!scanRes.ok) throw new Error("AI scan request failed");
-      const scanData = await scanRes.json();
 
       if (scanData.aiServiceAvailable === false) {
         setAiOffReason("The AI tagging service is not running.");
@@ -203,14 +169,11 @@ export default function Inventory() {
       }
 
       // 2. Upload image to server for live display
-      const uploadRes = await apiFetch(`${API}/upload`, {
+      const uploadData = await apiFetch<UploadResult>(`${API}/upload`, {
         method: "POST",
         body: formData,
       });
-      if (uploadRes.ok) {
-        const uploadData = await uploadRes.json();
-        setNewProduct((prev) => ({ ...prev, imageUrl: uploadData.url }));
-      }
+      setNewProduct((prev) => ({ ...prev, imageUrl: uploadData.url }));
     } catch (err) {
       setScanMsg({ type: "error", text: "AI scan failed. Please select attributes manually." });
     } finally {
@@ -261,13 +224,11 @@ export default function Inventory() {
         reader.readAsText(file);
       });
 
-      const res = await apiFetch(`${API}/products/bulk`, {
+      const data = await apiFetch<BulkImportResult>(`${API}/products/bulk`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ csvText }),
       });
-
-      const data = await res.json();
 
       setBulkMsg({
         type: "success",
@@ -311,8 +272,7 @@ export default function Inventory() {
       if (search) params.set("search", search);
       // The backend pages lists (DEC-51); this screen still shows one list until Stage 2 adds paging.
       params.set("limit", "500");
-      const res = await apiFetch(`${API}/products?${params}`);
-      setProducts(await res.json());
+      setProducts(await apiFetch<Product[]>(`${API}/products?${params}`));
     } catch (e) { setPageError(e instanceof Error ? e.message : "Could not load products"); } finally {
       setLoading(false);
     }
@@ -323,8 +283,7 @@ export default function Inventory() {
   useEffect(() => {
     if (!showAddModal) return;
     let cancelled = false;
-    apiFetch(`${API}/scan-garment/health`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+    apiFetch<ScanHealth>(`${API}/scan-garment/health`)
       .then((health) => {
         if (cancelled) return;
         setAiOffReason(
@@ -381,13 +340,10 @@ export default function Inventory() {
       const formData = new FormData();
       formData.append("file", file);
 
-      const res = await apiFetch(`${API}/upload`, {
+      const data = await apiFetch<UploadResult>(`${API}/upload`, {
         method: "POST",
         body: formData,
       });
-
-      if (!res.ok) throw new Error("File upload failed");
-      const data = await res.json();
       setPhotoUrlInput(data.url);
       setUploadMsg({ type: "success", text: "Photo uploaded successfully!" });
     } catch (err: any) {
@@ -421,24 +377,28 @@ export default function Inventory() {
     setCreating(true);
     try {
       const sizes = newProduct.sizeRange.split(",").map((s) => s.trim()).filter(Boolean);
-      const res = await apiFetch(`${API}/products`, {
+      // Typed against the shared schema the backend validates with (S7-02).
+      // The form keeps free text, so the selects' values are cast to the lists they come from.
+      const product: ProductCreateInput = {
+        ...newProduct,
+        category: newProduct.category as ProductCreateInput["category"],
+        gender: newProduct.gender as ProductCreateInput["gender"],
+        colorFamily: newProduct.colorFamily as ProductCreateInput["colorFamily"],
+        pattern: newProduct.pattern as ProductCreateInput["pattern"],
+        fitType: newProduct.fitType as ProductCreateInput["fitType"],
+        price: Number(newProduct.price),
+        stockQty: Number(newProduct.stockQty),
+        sizeRange: sizes,
+        aiTagged: aiConfidence !== null,
+        aiEngine: aiEngine ?? undefined,
+        aiConfidence: aiConfidence ?? undefined,
+      };
+      // apiFetch throws an ApiError carrying the server's message on any failure.
+      await apiFetch(`${API}/products`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...newProduct,
-          price: Number(newProduct.price),
-          stockQty: Number(newProduct.stockQty),
-          sizeRange: sizes,
-          aiTagged: aiConfidence !== null,
-          aiEngine: aiEngine ?? undefined,
-          aiConfidence: aiConfidence ?? undefined,
-        }),
+        body: JSON.stringify(product),
       });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.message || "Failed to create product");
-      }
 
       setShowAddModal(false);
       setAiConfidence(null);

@@ -1,29 +1,22 @@
 import { normalizeSize } from "../scoring/sizes";
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { PrismaClient, Category, Gender, ColorFamily, Pattern, FitType } from "@prisma/client";
+import { PrismaClient } from "@prisma/client";
+import { CATEGORIES, COLOR_FAMILIES, FIT_TYPES, GENDERS, PATTERNS } from "@fitfirst/types";
+import {
+  BulkImportSchema, ImageUpdateSchema, ProductCreateSchema as SharedProductCreateSchema, StockUpdateSchema,
+} from "@fitfirst/types/schemas";
 import { badRequest } from "../lib/errors";
 import { booleanParam, id as idSchema, parseBody, parseIdParams, parseQuery } from "../lib/validate";
-import { pageOf, pageQuery, setPageHeaders } from "../lib/pagination";
+import { ok, paged } from "../lib/envelope";
+import { pageOf, pageQuery } from "../lib/pagination";
 
-const ProductCreateSchema = z.object({
-  sku: z.string().min(1),
-  name: z.string().min(1),
-  description: z.string().optional(),
-  category: z.nativeEnum(Category),
-  gender: z.nativeEnum(Gender),
-  colorFamily: z.nativeEnum(ColorFamily),
-  pattern: z.nativeEnum(Pattern),
-  fitType: z.nativeEnum(FitType),
+/**
+ * The shared product schema (`@fitfirst/types`, S7-02), plus the one piece of
+ * logic that stays here: sizes are normalised as they arrive (XXL → 2XL).
+ */
+const ProductCreateSchema = SharedProductCreateSchema.extend({
   sizeRange: z.array(z.string().trim().min(1).max(20).transform(normalizeSize)).min(1).max(40),
-  price: z.number().int().positive().max(2147483647),
-  stockQty: z.number().int().min(0).max(2147483647),
-  daysInStock: z.number().int().min(0).max(2147483647).default(0),
-  imageUrl: z.string().optional(),
-  isActive: z.boolean().default(true),
-  aiTagged: z.boolean().default(false),
-  aiEngine: z.string().optional(),
-  aiConfidence: z.record(z.number()).optional(),
 });
 
 const ProductUpdateSchema = ProductCreateSchema.partial();
@@ -33,8 +26,8 @@ const ProductUpdateSchema = ProductCreateSchema.partial();
  * to reach Prisma and surface as a 500; now it is a 400 naming the filter.
  */
 const ProductFilterSchema = z.object({
-  category: z.nativeEnum(Category).optional(),
-  gender: z.nativeEnum(Gender).optional(),
+  category: z.enum(CATEGORIES).optional(),
+  gender: z.enum(GENDERS).optional(),
   isActive: booleanParam.optional(),
   search: z.string().trim().max(200).optional(),
 });
@@ -49,7 +42,7 @@ export async function productsRoutes(app: FastifyInstance) {
   const prisma: PrismaClient = (app as any).prisma;
 
   // GET /api/products — list products, a page at a time (see lib/pagination.ts)
-  app.get("/products", async (request, reply) => {
+  app.get("/products", async (request) => {
     const { category, gender, isActive, search, limit, cursor } = parseQuery(ProductListQuery, request);
     const where = {
       ...(category && { category }),
@@ -70,8 +63,7 @@ export async function productsRoutes(app: FastifyInstance) {
       prisma.product.count({ where }),
     ]);
     const page = pageOf(rows, limit, (product) => product.id);
-    setPageHeaders(reply, total, page.nextCursor);
-    return page.items;
+    return paged(page.items, total, page.nextCursor);
   });
 
   // GET /api/products/:id
@@ -84,14 +76,14 @@ export async function productsRoutes(app: FastifyInstance) {
       },
     });
     if (!product) return reply.notFound("Product not found");
-    return product;
+    return ok(product);
   });
 
   // POST /api/products — create new product
   app.post("/products", async (request, reply) => {
     const data = parseBody(ProductCreateSchema, request);
     const product = await prisma.product.create({ data: data as any });
-    return reply.code(201).send(product);
+    return reply.code(201).send(ok(product));
   });
 
   // PUT /api/products/:id — update product details
@@ -99,25 +91,25 @@ export async function productsRoutes(app: FastifyInstance) {
     const data = parseBody(ProductUpdateSchema, request);
     const { id } = parseIdParams(request, "Product not found");
     // A missing id surfaces as Prisma P2025, which the error handler maps to NOT_FOUND.
-    return prisma.product.update({
+    return ok(await prisma.product.update({
       where: { id },
       data: data as any,
-    });
+    }));
   });
 
   // PATCH /api/products/:id/image — update product image URL
   app.patch<{ Params: { id: string } }>("/products/:id/image", async (request, reply) => {
     const { imageUrl } = parseBody(
-      z.object({ imageUrl: z.string().max(2000) }),
+      ImageUpdateSchema,
       request,
       "A valid image URL is required",
     );
     const { id } = parseIdParams(request, "Product not found");
     try {
-      return await prisma.product.update({
+      return ok(await prisma.product.update({
         where: { id },
         data: { imageUrl },
-      });
+      }));
     } catch (error) {
       throw error;
     }
@@ -126,16 +118,16 @@ export async function productsRoutes(app: FastifyInstance) {
   // PATCH /api/products/:id/stock — quick stock update
   app.patch<{ Params: { id: string } }>("/products/:id/stock", async (request, reply) => {
     const { stockQty } = parseBody(
-      z.object({ stockQty: z.number().int().min(0).max(2147483647) }),
+      StockUpdateSchema,
       request,
       "Stock must be a nonnegative whole number",
     );
     const { id } = parseIdParams(request, "Product not found");
     try {
-      return await prisma.product.update({
+      return ok(await prisma.product.update({
         where: { id },
         data: { stockQty },
-      });
+      }));
     } catch (error) {
       throw error;
     }
@@ -149,6 +141,7 @@ export async function productsRoutes(app: FastifyInstance) {
         where: { id },
         data: { isActive: false },
       });
+      // 204 has no body, so there is nothing to wrap (DEC-53).
       return reply.code(204).send();
     } catch (error) {
       throw error;
@@ -161,7 +154,7 @@ export async function productsRoutes(app: FastifyInstance) {
     // `.split()` and became a 500. No maximum length is set here — that is a
     // product limit, not a type check (see the import limits note in S7-04).
     const { csvText } = parseBody(
-      z.object({ csvText: z.string().min(1) }),
+      BulkImportSchema,
       request,
       "csvText is required in body",
     );
@@ -204,16 +197,12 @@ export async function productsRoutes(app: FastifyInstance) {
     const productsToCreate: any[] = [];
     const errors: string[] = [];
 
-    // Valid enums
-    const categories = new Set([
-      "KURTA","SAREE","SALWAR_KAMEEZ","LEHENGA","SHERWANI","DHOTI","DUPATTA",
-      "SHIRT","TROUSERS","JEANS","DRESS","SKIRT","JACKET",
-      "KIDS_KURTA","KIDS_SHIRT","KIDS_TROUSERS","KIDS_DRESS","ACCESSORIES"
-    ]);
-    const genders = new Set(["MEN", "WOMEN", "KIDS", "UNISEX"]);
-    const colors = new Set(["WHITE", "CREAM_IVORY", "LIGHT_PASTELS", "WARM_EARTH", "BRIGHT_WARM", "BRIGHT_COOL", "DARK_NEUTRAL", "JEWEL_TONES", "MULTICOLOR"]);
-    const patterns = new Set(["SOLID", "STRIPES", "CHECKS", "FLORAL", "GEOMETRIC", "PAISLEY", "EMBROIDERED", "BLOCK_PRINT", "ABSTRACT", "ANIMAL_PRINT"]);
-    const fits = new Set(["SLIM", "REGULAR", "RELAXED_LOOSE", "FLARED_ANARKALI", "STRAIGHT_CUT", "A_LINE", "WRAPAROUND", "TAILORED_STRUCTURED"]);
+    // Valid values: the shared lists (`@fitfirst/types`, S7-02), not copies.
+    const categories = new Set<string>(CATEGORIES);
+    const genders = new Set<string>(GENDERS);
+    const colors = new Set<string>(COLOR_FAMILIES);
+    const patterns = new Set<string>(PATTERNS);
+    const fits = new Set<string>(FIT_TYPES);
 
     for (let idx = 1; idx < lines.length; idx++) {
       const row = parseRow(lines[idx]);
@@ -323,11 +312,7 @@ export async function productsRoutes(app: FastifyInstance) {
       }
     });
 
-    return {
-      success: true,
-      message: `Bulk import completed successfully.`,
-      createdCount,
-      updatedCount,
-    };
+    // Was { success, message, createdCount, updatedCount }; the dashboard writes its own sentence.
+    return ok({ createdCount, updatedCount });
   });
 }

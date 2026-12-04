@@ -5,6 +5,7 @@ import multipart from "@fastify/multipart";
 import FormData from "form-data";
 import { uploadRoutes } from "./upload";
 import { registerErrorHandling } from "../lib/errors";
+import { registerEnvelopeCheck } from "../lib/envelope";
 
 vi.mock("fs/promises", () => ({
   default: { writeFile: vi.fn().mockResolvedValue(undefined) },
@@ -14,6 +15,7 @@ async function buildApp() {
   const app = Fastify();
   await app.register(sensible);
   registerErrorHandling(app);
+  registerEnvelopeCheck(app);
   await app.register(multipart);
   await app.register(uploadRoutes, { prefix: "/api" });
   return app;
@@ -40,7 +42,8 @@ describe("POST /api/upload", () => {
     });
 
     expect(res.statusCode).toBe(201);
-    const body = res.json();
+    expect(res.json().success).toBe(true);
+    const body = res.json().data;
     expect(body.url).toMatch(/^\/uploads\/garment_.*\.jpg$/);
     expect(body.mimetype).toBe("image/jpeg");
   });
@@ -59,6 +62,7 @@ describe("POST /api/upload", () => {
     });
 
     expect(res.statusCode).toBe(400);
+    expect(res.json().success).toBe(false);
   });
 
   it("derives the stored filename's extension from sniffed bytes, not the client-supplied filename", async () => {
@@ -75,6 +79,6 @@ describe("POST /api/upload", () => {
     });
 
     expect(res.statusCode).toBe(201);
-    expect(res.json().url).toMatch(/\.jpg$/);
+    expect(res.json().data.url).toMatch(/\.jpg$/);
   });
 });

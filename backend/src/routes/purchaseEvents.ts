@@ -1,14 +1,11 @@
 import { FastifyInstance } from "fastify";
-import { z } from "zod";
 import { PrismaClient } from "@prisma/client";
+import { PurchaseEventCreateSchema } from "@fitfirst/types/schemas";
 import { parseBody } from "../lib/validate";
+import { ok } from "../lib/envelope";
 
-export const PurchaseEventSchema = z.object({
-  requestKey: z.string().uuid(),
-  sessionId: z.string().min(1),
-  productId: z.string().min(1),
-  amount: z.number().int().positive().max(2147483647),
-});
+/** Shared with the dashboard through `@fitfirst/types` (S7-02). */
+export const PurchaseEventSchema = PurchaseEventCreateSchema;
 
 export async function purchaseEventsRoutes(app: FastifyInstance) {
   const prisma: PrismaClient = (app as any).prisma;
@@ -30,11 +27,11 @@ export async function purchaseEventsRoutes(app: FastifyInstance) {
         const event = await tx.purchaseEvent.create({ data: { requestKey, sessionId, productId, amount, wasRecommended } });
         return { event, replay: false };
       });
-      return reply.code(result.replay ? 200 : 201).send(result.event);
+      return reply.code(result.replay ? 200 : 201).send(ok(result.event));
     } catch (error) { throw error; }
   });
-  app.get("/purchase-events", async () => prisma.purchaseEvent.findMany({
+  app.get("/purchase-events", async () => ok(await prisma.purchaseEvent.findMany({
     orderBy: { createdAt: "desc" }, take: 200,
     include: { product: { select: { name: true, sku: true, category: true, price: true } }, session: { select: { skinToneBucket: true, bodyShapeBucket: true, gender: true } } },
-  }));
+  })));
 }

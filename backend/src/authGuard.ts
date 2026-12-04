@@ -1,8 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { PrismaClient } from "@prisma/client";
-import { z } from "zod";
+import { LoginSchema } from "@fitfirst/types/schemas";
 import { AppError, ErrorCode } from "./lib/errors";
+import { ok } from "./lib/envelope";
 import { isProduction, staffPin } from "./lib/config";
 
 const COOKIE = "fitfirst_staff";
@@ -37,7 +38,7 @@ export async function authRoutes(app: FastifyInstance) {
     }
     limit.count++;
     attempts.set(request.ip, limit);
-    const input = z.object({ pin: z.string().regex(/^\d{4}$/) }).safeParse(request.body);
+    const input = LoginSchema.safeParse(request.body);
     const expected = staffPin();
     if (!expected) return reply.serviceUnavailable("Staff access has not been configured");
     if (!input.success || !timingSafeEqual(Buffer.from(hashToken(input.data.pin)), Buffer.from(hashToken(expected)))) return reply.unauthorized("Incorrect passcode");
@@ -45,13 +46,13 @@ export async function authRoutes(app: FastifyInstance) {
     await prisma.staffSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
     const token = randomBytes(32).toString("hex");
     await prisma.staffSession.create({ data: { tokenHash: hashToken(token), expiresAt: new Date(now + SESSION_SECONDS * 1000) } });
-    return reply.header("Set-Cookie", cookie(token, SESSION_SECONDS)).send({ authenticated: true });
+    return reply.header("Set-Cookie", cookie(token, SESSION_SECONDS)).send(ok({ authenticated: true }));
   });
-  app.get("/auth/session", { preHandler: requireStaffSession }, async () => ({ authenticated: true }));
+  app.get("/auth/session", { preHandler: requireStaffSession }, async () => ok({ authenticated: true }));
   app.post("/auth/logout", async (request, reply) => {
     if (request.headers["x-fitfirst-request"] !== "1") return reply.forbidden("Missing request protection header");
     const token = tokenFrom(request);
     if (token) await prisma.staffSession.deleteMany({ where: { tokenHash: hashToken(token) } });
-    return reply.header("Set-Cookie", cookie("", 0)).send({ authenticated: false });
+    return reply.header("Set-Cookie", cookie("", 0)).send(ok({ authenticated: false }));
   });
 }

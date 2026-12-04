@@ -4,6 +4,7 @@ import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { parseQuery } from "../lib/validate";
 import { isoDate } from "../lib/pagination";
+import { ok } from "../lib/envelope";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CHART_DEFAULT_DAYS = 366;
@@ -71,9 +72,9 @@ export async function analyticsRoutes(app: FastifyInstance) {
     const { avgBasket: baselineAvgBasket, avgUnits: baselineAvgUnits } = baselineMetrics(preKiosk);
     // A session is not a receipt. Until POS/footfall/pilot-window data exists,
     // do not compare unlike denominators or issue a pass/fail verdict.
-    const pilotVerdict = "INSUFFICIENT_DATA";
+    const pilotVerdict = "INSUFFICIENT_DATA" as const;
 
-    return {
+    return ok({
       sessions: {
         total: totalSessions,
         withPurchase: metrics.purchasingSessions,
@@ -109,7 +110,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
           }
         : null,
       pilotVerdict,
-    };
+    });
   });
 
   // GET /api/analytics/baseline-chart — daily baseline data for charts
@@ -134,7 +135,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
         isKioskActive: true,
       },
     });
-    return data;
+    return ok(data);
   });
 
   // GET /api/analytics/top-recommendations — which products are recommended most
@@ -154,17 +155,17 @@ export async function analyticsRoutes(app: FastifyInstance) {
     });
     const productMap = new Map(products.map((p) => [p.id, p]));
 
-    return data.map((d) => ({
+    return ok(data.map((d) => ({
       product: productMap.get(d.productId),
       timesRecommended: d._count.productId,
       avgScore: parseFloat((d._avg.score ?? 0).toFixed(4)),
       avgRank: parseFloat((d._avg.rank ?? 0).toFixed(1)),
-    }));
+    })));
   });
 
   // GET /api/analytics/slow-stock — items with highest daysInStock that are recommended
   app.get("/analytics/slow-stock", async () => {
-    return prisma.product.findMany({
+    return ok(await prisma.product.findMany({
       where: { isActive: true, stockQty: { gt: 0 }, daysInStock: { gt: 30 } },
       orderBy: { daysInStock: "desc" },
       take: 20,
@@ -174,7 +175,7 @@ export async function analyticsRoutes(app: FastifyInstance) {
         colorFamily: true, fitType: true,
         _count: { select: { recommendations: true, purchaseEvents: true } },
       },
-    });
+    }));
   });
 }
 

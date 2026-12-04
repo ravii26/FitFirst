@@ -20,7 +20,7 @@ import { requireStaffSession, authRoutes } from "./authGuard";
 import { registerErrorHandling } from "./lib/errors";
 import { ConfigError, loadConfig } from "./lib/config";
 import { loggerOptions, registerRequestLogging, REQUEST_ID_HEADER, serverOptions } from "./lib/logger";
-import { PAGE_HEADERS } from "./lib/pagination";
+import { ok, registerEnvelopeCheck } from "./lib/envelope";
 
 // Validate the whole environment before anything else starts. A bad value
 // stops the boot here, naming the variable, rather than failing mid-request.
@@ -53,12 +53,14 @@ async function main() {
   await app.register(cors, {
     origin: [config.KIOSK_URL, config.DASHBOARD_URL],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    // Without this a browser on another origin cannot read these headers (D-26, DEC-51).
-    exposedHeaders: [...PAGE_HEADERS, REQUEST_ID_HEADER],
+    // Without this a browser on another origin cannot read the request id.
+    // Paging details are in the body since DEC-53, so no paging headers here.
+    exposedHeaders: [REQUEST_ID_HEADER],
   });
 
   await app.register(sensible);
   registerErrorHandling(app);
+  registerEnvelopeCheck(app);
 
   await app.register(multipart, {
     limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
@@ -94,7 +96,7 @@ async function main() {
   );
 
   // ── Health Check ────────────────────────────────────────────────────────────
-  app.get("/health", async () => ({ status: "ok", timestamp: new Date().toISOString() }));
+  app.get("/health", async () => ok({ status: "ok", timestamp: new Date().toISOString() }));
 
   // ── Start ──────────────────────────────────────────────────────────────────
   await app.listen({ port: config.PORT, host: "0.0.0.0" });

@@ -3,7 +3,9 @@
  *
  * Every failure leaves the server as:
  *
- *   { "error": { "code": "STOCK_INVALID", "message": "…", "details": [ … ] } }
+ *   { "success": false, "error": { "code": "STOCK_INVALID", "message": "…", "details": [ … ] } }
+ *
+ * (the failure half of the one response envelope, DEC-53; see lib/envelope.ts).
  *
  * `code` is a stable string the frontends switch on. `message` is shown to a
  * person, so it may be reworded or translated at any time — never match on it.
@@ -11,8 +13,16 @@
 
 import { FastifyInstance } from "fastify";
 import { ZodError } from "zod";
+import type { ApiFailure, ErrorCode as SharedErrorCode, FieldIssue } from "@fitfirst/types";
 
-/** Stable codes. Add a new one here rather than reusing a loose fit. */
+export type { FieldIssue };
+
+/**
+ * Stable codes, as names routes can write (`ErrorCode.NOT_FOUND`). The list
+ * itself is shared with the frontends in `@fitfirst/types` (S7-02); the
+ * `satisfies` line below fails the build if a code is missing here or added
+ * here only.
+ */
 export const ErrorCode = {
   VALIDATION_FAILED: "VALIDATION_FAILED",
   NOT_FOUND: "NOT_FOUND",
@@ -32,14 +42,12 @@ export const ErrorCode = {
   /** The server is running but something it needs is not configured. */
   NOT_CONFIGURED: "NOT_CONFIGURED",
   INTERNAL: "INTERNAL",
-} as const;
+} as const satisfies { [K in SharedErrorCode]: K };
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
-/** The body every failed request returns. Mirrored in the frontends' api client. */
-export interface ApiErrorBody {
-  error: { code: ErrorCode; message: string; details?: unknown };
-}
+/** The body every failed request returns (`ApiFailure` in `@fitfirst/types`). */
+export type ApiErrorBody = ApiFailure;
 
 const STATUS_BY_CODE: Record<ErrorCode, number> = {
   VALIDATION_FAILED: 400,
@@ -89,12 +97,6 @@ export const invalidStock = (message: string) => new AppError(ErrorCode.STOCK_IN
 export const invalidImage = (message: string) => new AppError(ErrorCode.INVALID_IMAGE, message);
 export const aiUnavailable = (message: string) => new AppError(ErrorCode.AI_UNAVAILABLE, message);
 export const notConfigured = (message: string) => new AppError(ErrorCode.NOT_CONFIGURED, message);
-
-/** One field that failed validation. `path` is dotted, e.g. `answers.sizeInput`. */
-export interface FieldIssue {
-  path: string;
-  message: string;
-}
 
 /**
  * Turn a zod failure into an AppError whose `details` names each bad field, so
@@ -156,7 +158,7 @@ export function registerErrorHandling(app: FastifyInstance) {
 }
 
 function body(code: ErrorCode, message: string, details?: unknown): ApiErrorBody {
-  return { error: details === undefined ? { code, message } : { code, message, details } };
+  return { success: false, error: details === undefined ? { code, message } : { code, message, details } };
 }
 
 /** The fields we read off a thrown value, none of them guaranteed to be there. */

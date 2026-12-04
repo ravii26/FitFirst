@@ -1,5 +1,7 @@
 // Size Entry Screen — Bespoke Tailor Size Selector
 
+import type { Gender } from "@fitfirst/types";
+
 const MEN_ALPHA = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
 const MEN_NUMERIC = ["28", "30", "32", "34", "36", "38", "40", "42", "44"];
 
@@ -14,7 +16,7 @@ export default function SizeEntry({
   onSelect,
   onNext,
 }: {
-  gender: "MEN" | "WOMEN" | "KIDS" | "UNISEX" | null;
+  gender: Gender | null;
   value: string;
   onSelect: (size: string) => void;
   onNext: () => void;

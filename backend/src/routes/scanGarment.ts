@@ -2,6 +2,7 @@ import { FastifyInstance } from "fastify";
 import FormData from "form-data";
 import { sniffImageMime } from "../imageSniff";
 import { aiServiceUrl } from "../lib/config";
+import { ok } from "../lib/envelope";
 
 export async function scanGarmentRoutes(app: FastifyInstance) {
   // GET /api/scan-garment/health — is AI tagging actually working? The
@@ -16,13 +17,14 @@ export async function scanGarmentRoutes(app: FastifyInstance) {
         throw new Error(`AI microservice returned HTTP ${aiResponse.status}`);
       }
       const health = (await aiResponse.json()) as Record<string, unknown>;
-      return reply.send({ aiServiceAvailable: true, ...health });
+      return reply.send(ok({ aiServiceAvailable: true, ...health }));
     } catch (err: any) {
       app.log.warn(`AI health check failed (${err.message}).`);
-      return reply.send({
+      // Still a success with `error` inside; S7-07 turns it into a 502 (DEC-54).
+      return reply.send(ok({
         aiServiceAvailable: false,
         error: "AI scanner microservice unavailable. Please select attributes manually.",
-      });
+      }));
     }
   });
 
@@ -61,16 +63,17 @@ export async function scanGarmentRoutes(app: FastifyInstance) {
       }
 
       const scanResult = await aiResponse.json();
-      return reply.send({
+      return reply.send(ok({
         aiServiceAvailable: true,
         predictions: scanResult,
-      });
+      }));
     } catch (err: any) {
       app.log.warn(`AI Scan service connection failed (${err.message}). Returning manual fallback signal.`);
-      return reply.send({
+      // Still a success with `error` inside; S7-07 turns it into a 502 (DEC-54).
+      return reply.send(ok({
         aiServiceAvailable: false,
         error: "AI scanner microservice unavailable. Please select attributes manually.",
-      });
+      }));
     }
   });
 }

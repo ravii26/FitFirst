@@ -8,6 +8,7 @@ import AttributeEntry from "./screens/AttributeEntry";
 import CameraScan from "./screens/CameraScan";
 import Recommendations from "./screens/Recommendations";
 import StaffHandoff from "./screens/StaffHandoff";
+import type { BodyShapeBucket, Gender, SkinToneBucket } from "@fitfirst/types";
 
 // ── Flow Definition ───────────────────────────────────────────────────────────
 
@@ -27,11 +28,11 @@ const STEP_SCREENS: Screen[] = ["GENDER", "SIZE", "PREFS", "ATTRIBUTES", "RECOMM
 
 export interface KioskSession {
   requestKey: string;
-  gender: "MEN" | "WOMEN" | "KIDS" | "UNISEX" | null;
+  gender: Gender | null;
   sizeInput: string;
   preferenceTags: string[];
-  skinToneBucket: "FAIR" | "WHEATISH" | "MEDIUM" | "DEEP" | null;
-  bodyShapeBucket: "RECTANGLE" | "TRIANGLE" | "INVERTED_T" | "HOURGLASS" | null;
+  skinToneBucket: SkinToneBucket | null;
+  bodyShapeBucket: BodyShapeBucket | null;
   sessionId: string | null;
   // Set by "Edit preferences": the saved session must be updated before recommendations reload.
   answersChanged: boolean;

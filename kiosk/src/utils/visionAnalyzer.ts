@@ -8,8 +8,10 @@
  * NO frame data or images are ever transmitted to any server or stored on disk.
  */
 
-export type SkinToneBucket = "FAIR" | "WHEATISH" | "MEDIUM" | "DEEP";
-export type BodyShapeBucket = "RECTANGLE" | "TRIANGLE" | "INVERTED_T" | "HOURGLASS";
+import type { BodyShapeBucket, SkinToneBucket } from "@fitfirst/types";
+
+// The bucket lists are shared with the backend (`@fitfirst/types`, S7-02).
+export type { BodyShapeBucket, SkinToneBucket };
 
 export interface AnalysisResult {
   skinTone: SkinToneBucket;
