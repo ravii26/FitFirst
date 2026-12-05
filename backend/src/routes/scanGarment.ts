@@ -3,6 +3,13 @@ import FormData from "form-data";
 import { sniffImageMime } from "../imageSniff";
 import { aiServiceUrl } from "../lib/config";
 import { ok } from "../lib/envelope";
+import { aiUnavailable } from "../lib/errors";
+
+/**
+ * Shown to staff when the tagger cannot be reached, so they know the scan is
+ * not coming and what to do instead. Display text: never matched on.
+ */
+const AI_DOWN_MESSAGE = "AI scanner microservice unavailable. Please select attributes manually.";
 
 export async function scanGarmentRoutes(app: FastifyInstance) {
   // GET /api/scan-garment/health — is AI tagging actually working? The
@@ -20,11 +27,10 @@ export async function scanGarmentRoutes(app: FastifyInstance) {
       return reply.send(ok({ aiServiceAvailable: true, ...health }));
     } catch (err: any) {
       app.log.warn(`AI health check failed (${err.message}).`);
-      // Still a success with `error` inside; S7-07 turns it into a 502 (DEC-54).
-      return reply.send(ok({
-        aiServiceAvailable: false,
-        error: "AI scanner microservice unavailable. Please select attributes manually.",
-      }));
+      // A failure answers as a failure: 502 AI_UNAVAILABLE (S7-07, DEC-54).
+      // It used to be a 200 carrying `error` in the body, which every caller
+      // had to remember to look inside or quietly treat as working.
+      throw aiUnavailable(AI_DOWN_MESSAGE);
     }
   });
 
@@ -68,12 +74,9 @@ export async function scanGarmentRoutes(app: FastifyInstance) {
         predictions: scanResult,
       }));
     } catch (err: any) {
-      app.log.warn(`AI Scan service connection failed (${err.message}). Returning manual fallback signal.`);
-      // Still a success with `error` inside; S7-07 turns it into a 502 (DEC-54).
-      return reply.send(ok({
-        aiServiceAvailable: false,
-        error: "AI scanner microservice unavailable. Please select attributes manually.",
-      }));
+      app.log.warn(`AI Scan service connection failed (${err.message}).`);
+      // See the health route above: 502 AI_UNAVAILABLE (S7-07, DEC-54).
+      throw aiUnavailable(AI_DOWN_MESSAGE);
     }
   });
 }

@@ -6,7 +6,7 @@ import { CATEGORIES, COLOR_FAMILIES, FIT_TYPES, GENDERS, PATTERNS } from "@fitfi
 import {
   BulkImportSchema, ImageUpdateSchema, ProductCreateSchema as SharedProductCreateSchema, StockUpdateSchema,
 } from "@fitfirst/types/schemas";
-import { badRequest } from "../lib/errors";
+import { badRequest, type FieldIssue } from "../lib/errors";
 import { booleanParam, id as idSchema, parseBody, parseIdParams, parseQuery } from "../lib/validate";
 import { ok, paged } from "../lib/envelope";
 import { pageOf, pageQuery } from "../lib/pagination";
@@ -195,7 +195,12 @@ export async function productsRoutes(app: FastifyInstance) {
     };
 
     const productsToCreate: any[] = [];
-    const errors: string[] = [];
+    // `FieldIssue[]`, the same `{ path, message }` every other validation error
+    // sends (S7-07, DEC-54). `path` is `row.<line>.<column>`, or `row.<line>`
+    // when the whole row is wrong, so a screen can point at the cell.
+    const errors: FieldIssue[] = [];
+    const rowIssue = (line: number, column: string | null, message: string) =>
+      errors.push({ path: column ? `row.${line}.${column}` : `row.${line}`, message });
 
     // Valid values: the shared lists (`@fitfirst/types`, S7-02), not copies.
     const categories = new Set<string>(CATEGORIES);
@@ -207,7 +212,7 @@ export async function productsRoutes(app: FastifyInstance) {
     for (let idx = 1; idx < lines.length; idx++) {
       const row = parseRow(lines[idx]);
       if (row.length < required.length) {
-        errors.push(`Row ${idx + 1}: Expected at least ${required.length} columns, found ${row.length}`);
+        rowIssue(idx + 1, null, `Expected at least ${required.length} columns, found ${row.length}`);
         continue;
       }
 
@@ -229,43 +234,43 @@ export async function productsRoutes(app: FastifyInstance) {
       const daysInStockRaw = getVal("daysinstock") || "0";
       const imageUrl = getVal("imageurl");
 
-      if (!sku) errors.push(`Row ${idx + 1}: SKU is required`);
-      if (!name) errors.push(`Row ${idx + 1}: Name is required`);
+      if (!sku) rowIssue(idx + 1, "sku", "SKU is required");
+      if (!name) rowIssue(idx + 1, "name", "Name is required");
 
       if (!categories.has(category)) {
-        errors.push(`Row ${idx + 1}: Invalid category '${category}'.`);
+        rowIssue(idx + 1, "category", `Invalid category '${category}'.`);
       }
       if (!genders.has(gender)) {
-        errors.push(`Row ${idx + 1}: Invalid gender '${gender}'.`);
+        rowIssue(idx + 1, "gender", `Invalid gender '${gender}'.`);
       }
       if (!colors.has(colorFamily)) {
-        errors.push(`Row ${idx + 1}: Invalid colorFamily '${colorFamily}'.`);
+        rowIssue(idx + 1, "colorFamily", `Invalid colorFamily '${colorFamily}'.`);
       }
       if (!patterns.has(pattern)) {
-        errors.push(`Row ${idx + 1}: Invalid pattern '${pattern}'.`);
+        rowIssue(idx + 1, "pattern", `Invalid pattern '${pattern}'.`);
       }
       if (!fits.has(fitType)) {
-        errors.push(`Row ${idx + 1}: Invalid fitType '${fitType}'.`);
+        rowIssue(idx + 1, "fitType", `Invalid fitType '${fitType}'.`);
       }
 
       const price = Number(priceRaw);
       if (!Number.isInteger(price) || price <= 0 || price > 2147483647) {
-        errors.push(`Row ${idx + 1}: Invalid price '${priceRaw}'. Must be a positive integer`);
+        rowIssue(idx + 1, "price", `Invalid price '${priceRaw}'. Must be a positive integer`);
       }
 
       const stockQty = Number(stockQtyRaw);
       if (!Number.isInteger(stockQty) || !stockQtyRaw.trim() || stockQty < 0 || stockQty > 2147483647) {
-        errors.push(`Row ${idx + 1}: Invalid stockQty '${stockQtyRaw}'. Must be a non-negative integer`);
+        rowIssue(idx + 1, "stockQty", `Invalid stockQty '${stockQtyRaw}'. Must be a non-negative integer`);
       }
 
       const daysInStock = Number(daysInStockRaw);
       if (!Number.isInteger(daysInStock) || daysInStock < 0 || daysInStock > 2147483647) {
-        errors.push(`Row ${idx + 1}: Invalid daysInStock '${daysInStockRaw}'. Must be a non-negative integer`);
+        rowIssue(idx + 1, "daysInStock", `Invalid daysInStock '${daysInStockRaw}'. Must be a non-negative integer`);
       }
 
       const sizeRange = sizeRangeRaw.split(";").map(s => s.trim()).filter(s => s.length > 0);
       if (sizeRange.length === 0) {
-        errors.push(`Row ${idx + 1}: sizeRange must contain at least one size separated by semicolons (e.g. S;M;L)`);
+        rowIssue(idx + 1, "sizeRange", "sizeRange must contain at least one size separated by semicolons (e.g. S;M;L)");
       }
 
       if (errors.length === 0) {

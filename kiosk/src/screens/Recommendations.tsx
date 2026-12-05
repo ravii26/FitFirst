@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type {
-  RecommendationSnapshot, RecommendedItem, SessionAnswersInput, SessionCreateInput, SessionRef,
+  ErrorCode, RecommendationSnapshot, RecommendedItem, SessionAnswersInput, SessionCreateInput, SessionRef,
 } from "@fitfirst/types";
 import type { KioskSession } from "../App";
+import { ScreenError, readData } from "../lib/envelope";
 
 const API = "/api";
 
@@ -16,17 +17,6 @@ const LOADING_STAGES = [
 
 /** One pick in the snapshot (`@fitfirst/types`, S7-02). */
 type RecommendedProduct = RecommendedItem;
-
-/**
- * Read `data` from the one response envelope (DEC-53). The kiosk still shows
- * its own sentence on a failure; reading the server's error message instead
- * is task S7-07 (DEC-54).
- */
-async function readData<T>(res: Response, failure: string): Promise<T> {
-  const body = await res.json().catch(() => null);
-  if (!res.ok || body?.success !== true) throw new Error(failure);
-  return body.data as T;
-}
 
 /**
  * The shopper's answers. An answer not given is left out, so the server's
@@ -65,7 +55,7 @@ export default function Recommendations({
   const [recs, setRecs] = useState<RecommendedProduct[]>([]);
   const [isSizeRelaxed, setIsSizeRelaxed] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; code: ErrorCode | null } | null>(null);
   const [loadingStage, setLoadingStage] = useState(0);
   const [selectedRecId, setSelectedRecId] = useState<string | null>(null);
 
@@ -102,7 +92,9 @@ export default function Recommendations({
             headers: { "Content-Type": "application/json", "x-kiosk-key": session.requestKey },
             body: JSON.stringify(answersOf(session)),
           });
-          await readData<SessionRef>(res, res.status === 409 ? "A purchase is already recorded for this visit. Please start again." : "Failed to update your answers");
+          // No 409 special case any more: the server's own CONFLICT message
+          // ("a purchase is already recorded…") now reaches the screen (S7-07).
+          await readData<SessionRef>(res, "Failed to update your answers");
           if (!active) return;
           onAnswersSaved();
         }
@@ -112,9 +104,15 @@ export default function Recommendations({
         if (!active) return;
         setRecs(data.recommendations ?? []);
         setIsSizeRelaxed(data.isSizeRelaxed ?? false);
-      } catch (e: any) {
+      } catch (e: unknown) {
         if (!active) return;
-        setError(e.message ?? "Could not load recommendations. Please speak with a store stylist.");
+        // A thrown fetch (the backend is unreachable) is not a ScreenError and
+        // carries no code: the kiosk's own sentence stands in.
+        setError(
+          e instanceof ScreenError
+            ? { message: e.message, code: e.code }
+            : { message: "Could not load recommendations. Please speak with a store stylist.", code: null },
+        );
       } finally {
         if (active) setLoading(false);
       }
@@ -161,7 +159,13 @@ export default function Recommendations({
           <h2 style={{ fontFamily: "var(--font-serif)", fontSize: 28, color: "var(--paper)", marginBottom: 12 }}>
             Unable to Load Floor Collection
           </h2>
-          <p style={{ color: "var(--stone)", marginBottom: 28, fontSize: 14 }}>{error}</p>
+          <p style={{ color: "var(--stone)", marginBottom: error.code ? 8 : 28, fontSize: 14 }}>{error.message}</p>
+          {/* The code is for the staff member helping, so they can quote it (DEC-56). */}
+          {error.code && (
+            <p style={{ color: "var(--stone)", opacity: 0.55, marginBottom: 28, fontSize: 11, letterSpacing: "0.06em" }}>
+              {error.code}
+            </p>
+          )}
           <button className="btn-kiosk btn-primary" onClick={() => setAttempt(n => n + 1)}>Try again</button>
           <button className="btn-kiosk btn-ghost" onClick={onReset}>Start over</button>
         </div>

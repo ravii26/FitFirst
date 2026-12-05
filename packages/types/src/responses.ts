@@ -281,20 +281,18 @@ export interface SlowStockItem {
 /** "ok": the AI tagged it. "off": no AI key. "failed": the AI call failed. "not_tried": no scan yet. */
 export type AiStatus = "ok" | "off" | "failed" | "not_tried";
 
-/** The AI service is down. Stays a success with `error` until S7-07 makes it a 502 (DEC-54). */
-export interface AiUnavailable {
-  aiServiceAvailable: false;
-  error: string;
-}
-
-/** `GET /scan-garment/health`. The AI service's own health fields are passed through. */
-export type ScanHealth =
-  | ({
-      aiServiceAvailable: true;
-      ai_status?: AiStatus;
-      last_ai_error?: string | null;
-    } & Record<string, unknown>)
-  | AiUnavailable;
+/**
+ * `GET /scan-garment/health`. The AI service's own health fields are passed
+ * through. There is no "unavailable" shape: an unreachable tagger answers
+ * 502 `AI_UNAVAILABLE` in the error envelope (S7-07, DEC-54), so reaching this
+ * type at all means the service answered. `ai_status` still says whether the
+ * service that answered is itself able to tag.
+ */
+export type ScanHealth = {
+  aiServiceAvailable: true;
+  ai_status?: AiStatus;
+  last_ai_error?: string | null;
+} & Record<string, unknown>;
 
 export interface AttributePrediction {
   /** "" when the AI could not give an allowed value; then `needs_review` is true. */
@@ -315,5 +313,8 @@ export interface GarmentPredictions {
   ai_error?: string | null;
 }
 
-/** `POST /scan-garment`. */
-export type ScanResult = { aiServiceAvailable: true; predictions: GarmentPredictions } | AiUnavailable;
+/** `POST /scan-garment`. An unreachable tagger is a 502 `AI_UNAVAILABLE`, not a result. */
+export interface ScanResult {
+  aiServiceAvailable: true;
+  predictions: GarmentPredictions;
+}

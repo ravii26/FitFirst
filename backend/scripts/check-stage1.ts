@@ -185,11 +185,21 @@ async function main() {
       assert.deepEqual((await app.inject({ method: "POST", url: "/products/bulk", payload: { csvText } })).json(), { success: true, data: { createdCount: 1, updatedCount: 1 } });
       const badCsv = await app.inject({ method: "POST", url: "/products/bulk", payload: { csvText: csvText.replace("KURTA", "NOT_A_CATEGORY") } });
       assert.equal(badCsv.statusCode, 400); assert.equal(badCsv.json().success, false); assert.equal(badCsv.json().error.code, "VALIDATION_FAILED");
+      // S7-07 / DEC-54: CSV row errors use the one `{ path, message }` shape,
+      // with the row and column in `path`, so a screen can point at the cell.
+      const csvIssues = badCsv.json().error.details;
+      assert.ok(Array.isArray(csvIssues) && csvIssues.length > 0, "A broken CSV row names its issues");
+      assert.deepEqual(Object.keys(csvIssues[0]).sort(), ["message", "path"], "CSV details are { path, message } (S7-07)");
+      assert.equal(csvIssues[0].path, "row.2.category", "The path names the row and the column");
+      assert.match(csvIssues[0].message, /NOT_A_CATEGORY/, "The message still names the bad value");
+      // The same shape a form error uses, so one piece of UI renders both.
+      const formIssues = (await app.inject({ method: "POST", url: "/products", payload: { sku: "", name: "x" } })).json().error.details;
+      assert.deepEqual(Object.keys(formIssues[0]).sort(), ["message", "path"], "Form and CSV errors share one shape (S7-07)");
       const badProduct = await app.inject({ method: "POST", url: "/products", payload: { sku: "", name: "x" } });
       assert.equal(badProduct.statusCode, 400); assert.equal(badProduct.json().success, false);
       assert.equal((await app.inject({ url: "/products?category=NOT_A_CATEGORY" })).statusCode, 400);
     }
-    console.log("Stage 1 PostgreSQL integration checks passed: migrations, session retry, snapshot consistency, answer edits, access control, purchase retry, last-unit concurrency, rollback, stock validation, metrics, list paging, the summary totals (DEC-51) and the response envelope on every endpoint (DEC-53).");
+    console.log("Stage 1 PostgreSQL integration checks passed: migrations, session retry, snapshot consistency, answer edits, access control, purchase retry, last-unit concurrency, rollback, stock validation, metrics, list paging, the summary totals (DEC-51) and the response envelope on every endpoint (DEC-53) and the one { path, message } validation shape for CSV and form errors alike (S7-07).");
   } finally {
     await app.close(); await db.$disconnect();
     await admin.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); await admin.$disconnect();
