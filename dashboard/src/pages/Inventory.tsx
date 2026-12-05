@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import {
   CATEGORIES, COLOR_FAMILIES, FIT_TYPES, PATTERNS,
-  type BulkImportResult, type Product, type ProductCreateInput, type ScanHealth, type ScanResult, type UploadResult,
+  type BulkImportResult, type FieldIssue, type Product, type ProductCreateInput, type ScanHealth, type ScanResult,
+  type UploadResult,
 } from "@fitfirst/types";
 import { apiFetch, ApiError } from "../lib/api";
 
@@ -70,6 +71,16 @@ const AI_ATTRIBUTES = [
 ] as const;
 
 // Staff-facing reason AI tagging is off, from the AI service's ai_status; null when it works.
+/**
+ * Turn a `FieldIssue` path into something a person reads. The bulk importer
+ * sends `row.4.category` or `row.4`; a form sends a plain field name.
+ */
+function labelForIssuePath(path: string): string {
+  const parts = path.split(".");
+  if (parts[0] === "row") return parts[2] ? `Row ${parts[1]}, ${parts[2]}:` : `Row ${parts[1]}:`;
+  return path ? `${path}:` : "";
+}
+
 function aiOffReasonFrom(aiStatus: string | undefined, aiError: string | null | undefined): string | null {
   if (aiStatus === "off") return "No AI key is configured (AICREDITS_API_KEY).";
   if (aiStatus === "failed") return `The last AI call failed${aiError ? `: ${aiError}` : "."}`;
@@ -118,19 +129,27 @@ export default function Inventory() {
       const formData = new FormData();
       formData.append("file", file);
 
-      // 1. Call AI scanner microservice via backend proxy
-      const scanData = await apiFetch<ScanResult>(`${API}/scan-garment`, {
-        method: "POST",
-        body: formData,
-      });
-
-      if (scanData.aiServiceAvailable === false) {
-        setAiOffReason("The AI tagging service is not running.");
-        setScanMsg({
-          type: "error",
-          text: scanData.error ?? "AI scanner unavailable. Please select attributes manually.",
+      // 1. Call AI scanner microservice via backend proxy.
+      //    An unreachable tagger is a 502 AI_UNAVAILABLE (S7-07, DEC-54), not a
+      //    success carrying `error`. It is caught here rather than in the outer
+      //    catch so the photo below is still uploaded: staff lose the tags, not
+      //    the picture, exactly as before this task.
+      let scanData: ScanResult | null = null;
+      try {
+        scanData = await apiFetch<ScanResult>(`${API}/scan-garment`, {
+          method: "POST",
+          body: formData,
         });
-      } else if (scanData.predictions) {
+      } catch (err) {
+        if (err instanceof ApiError && err.is("AI_UNAVAILABLE")) {
+          setAiOffReason("The AI tagging service is not running.");
+          setScanMsg({ type: "error", text: err.message });
+        } else {
+          throw err;
+        }
+      }
+
+      if (scanData) {
         const p = scanData.predictions;
         setNewProduct((prev) => ({
           ...prev,
@@ -201,7 +220,8 @@ export default function Inventory() {
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [bulkImporting, setBulkImporting] = useState(false);
   const [bulkMsg, setBulkMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [bulkErrors, setBulkErrors] = useState<string[]>([]);
+  // `{ path, message }`, the one validation-error shape (S7-07, DEC-54).
+  const [bulkErrors, setBulkErrors] = useState<FieldIssue[]>([]);
 
   const handleBulkImport = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -241,7 +261,7 @@ export default function Inventory() {
         setBulkErrors([]);
       }, 2000);
     } catch (err: any) {
-      if (err instanceof ApiError && Array.isArray(err.details)) setBulkErrors(err.details as string[]);
+      if (err instanceof ApiError && Array.isArray(err.details)) setBulkErrors(err.details as FieldIssue[]);
       setBulkMsg({ type: "error", text: err.message || "Bulk import failed" });
     } finally {
       setBulkImporting(false);
@@ -286,14 +306,17 @@ export default function Inventory() {
     apiFetch<ScanHealth>(`${API}/scan-garment/health`)
       .then((health) => {
         if (cancelled) return;
-        setAiOffReason(
-          health.aiServiceAvailable === false
-            ? "The AI tagging service is not running."
-            : aiOffReasonFrom(health.ai_status, health.last_ai_error)
-        );
+        // Reaching here means the tagger answered; `ai_status` says whether it
+        // can actually tag. Unreachable is a 502 below (S7-07, DEC-54).
+        setAiOffReason(aiOffReasonFrom(health.ai_status, health.last_ai_error));
       })
-      .catch(() => {
-        if (!cancelled) setAiOffReason("Could not check the AI tagging service.");
+      .catch((err) => {
+        if (cancelled) return;
+        setAiOffReason(
+          err instanceof ApiError && err.is("AI_UNAVAILABLE")
+            ? "The AI tagging service is not running."
+            : "Could not check the AI tagging service."
+        );
       });
     return () => { cancelled = true; };
   }, [showAddModal]);
@@ -986,8 +1009,8 @@ export default function Inventory() {
                   color: "var(--danger)", marginBottom: 20, textAlign: "left", display: "flex", flexDirection: "column", gap: 4
                 }}>
                   <strong>CSV Parsing Errors ({bulkErrors.length}):</strong>
-                  {bulkErrors.map((err, i) => (
-                    <span key={i}>&bull; {err}</span>
+                  {bulkErrors.map((issue, i) => (
+                    <span key={i}>&bull; <strong>{labelForIssuePath(issue.path)}</strong> {issue.message}</span>
                   ))}
                 </div>
               )}

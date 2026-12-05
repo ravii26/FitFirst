@@ -82,31 +82,46 @@ describe("POST /api/scan-garment", () => {
     expect(sent.toString("latin1")).toContain(`--${boundary}`);
   });
 
-  it("returns a 200 with aiServiceAvailable:false and a visible error when the AI service is unreachable", async () => {
+  // S7-07 (DEC-54): an unreachable tagger used to answer 200 with
+  // `{ aiServiceAvailable: false, error }` inside a success envelope. A caller
+  // that forgot to look inside treated a failure as a working scan.
+  it("answers 502 AI_UNAVAILABLE in the error envelope when the AI service is unreachable", async () => {
     (global.fetch as any).mockRejectedValue(new Error("connect ECONNREFUSED"));
 
     const app = await buildApp();
     const req = multipartRequest(REAL_JPEG_BYTES, "garment.jpg", "image/jpeg");
     const res = await app.inject({ method: "POST", url: "/api/scan-garment", ...req });
 
-    // Deliberately 200, not 5xx — the caller (dashboard) treats this as a
-    // recoverable "fall back to manual tagging" signal, not a hard failure.
-    expect(res.statusCode).toBe(200);
-    expect(res.json().success).toBe(true);
-    const body = res.json().data;
-    expect(body.aiServiceAvailable).toBe(false);
-    expect(body.error).toBeTruthy();
+    expect(res.statusCode).toBe(502);
+    const body = res.json();
+    expect(body.success).toBe(false);
+    expect(body.error.code).toBe("AI_UNAVAILABLE");
+    // Display text staff can act on; the code is what callers branch on.
+    expect(body.error.message).toContain("manually");
+    expect(body.data).toBeUndefined();
   });
 
-  it("returns aiServiceAvailable:false when the AI service responds with a non-OK status", async () => {
+  it("answers 502 AI_UNAVAILABLE when the AI service responds with a non-OK status", async () => {
     (global.fetch as any).mockResolvedValue({ ok: false, status: 500 });
 
     const app = await buildApp();
     const req = multipartRequest(REAL_JPEG_BYTES, "garment.jpg", "image/jpeg");
     const res = await app.inject({ method: "POST", url: "/api/scan-garment", ...req });
 
-    expect(res.statusCode).toBe(200);
-    expect(res.json().data.aiServiceAvailable).toBe(false);
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error.code).toBe("AI_UNAVAILABLE");
+  });
+
+  it("still rejects a bad image before ever calling the AI service", async () => {
+    (global.fetch as any).mockRejectedValue(new Error("connect ECONNREFUSED"));
+
+    const app = await buildApp();
+    const req = multipartRequest(SPOOFED_BYTES, "garment.jpg", "image/jpeg");
+    const res = await app.inject({ method: "POST", url: "/api/scan-garment", ...req });
+
+    // A 400 for the image, not a 502: the tagger is never reached.
+    expect(res.statusCode).toBe(400);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });
 
@@ -139,25 +154,39 @@ describe("GET /api/scan-garment/health", () => {
     expect((global.fetch as any).mock.calls[0][0]).toMatch(/\/health$/);
   });
 
-  it("reports aiServiceAvailable:false when the AI service is unreachable", async () => {
+  it("answers 502 AI_UNAVAILABLE when the AI service is unreachable (S7-07)", async () => {
     (global.fetch as any).mockRejectedValue(new Error("connect ECONNREFUSED"));
 
     const app = await buildApp();
     const res = await app.inject({ method: "GET", url: "/api/scan-garment/health" });
 
-    expect(res.statusCode).toBe(200);
-    expect(res.json().success).toBe(true);
-    const body = res.json().data;
-    expect(body.aiServiceAvailable).toBe(false);
-    expect(body.error).toBeTruthy();
+    expect(res.statusCode).toBe(502);
+    const body = res.json();
+    expect(body.success).toBe(false);
+    expect(body.error.code).toBe("AI_UNAVAILABLE");
   });
 
-  it("reports aiServiceAvailable:false on a non-OK status", async () => {
+  it("answers 502 AI_UNAVAILABLE on a non-OK status", async () => {
     (global.fetch as any).mockResolvedValue({ ok: false, status: 503 });
 
     const app = await buildApp();
     const res = await app.inject({ method: "GET", url: "/api/scan-garment/health" });
 
-    expect(res.json().data.aiServiceAvailable).toBe(false);
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error.code).toBe("AI_UNAVAILABLE");
+  });
+
+  // The service answered, so it is reachable; its own trouble is not a 502.
+  it("stays a 200 success when the tagger answers but cannot tag", async () => {
+    (global.fetch as any).mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: "ok", ai_status: "off", last_ai_error: null }),
+    });
+
+    const app = await buildApp();
+    const res = await app.inject({ method: "GET", url: "/api/scan-garment/health" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.ai_status).toBe("off");
   });
 });
